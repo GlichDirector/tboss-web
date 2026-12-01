@@ -10,15 +10,15 @@ export type LegacyStatus = (typeof LEGACY_STATUSES)[number][0];
 export type Nomination = {
   id: number; status: LegacyStatus; elder_name: string; known_as: string | null; sex: string; age: number; state: string; town: string;
   languages: string | null; known_for: string | null; story: string; outfit: string | null; care_notes: string | null;
-  nominator_name: string; relationship: string; phone: string; email: string; sponsor: string; found_via: string | null;
+  nominator_name: string; relationship: string; phone: string; email: string; found_via: string | null;
   notes: string | null; created_at: string;
 };
 
 export async function saveNomination(n: Omit<Nomination, 'id' | 'status' | 'notes' | 'created_at'>) {
   const res = await exec(
-    `INSERT INTO legacy_nominations (elder_name, known_as, sex, age, state, town, languages, known_for, story, outfit, care_notes, nominator_name, relationship, phone, email, sponsor, found_via)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    [n.elder_name, n.known_as, n.sex, n.age, n.state, n.town, n.languages, n.known_for, n.story, n.outfit, n.care_notes, n.nominator_name, n.relationship, n.phone, n.email.toLowerCase(), n.sponsor, n.found_via],
+    `INSERT INTO legacy_nominations (elder_name, known_as, sex, age, state, town, languages, known_for, story, outfit, care_notes, nominator_name, relationship, phone, email, found_via)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    [n.elder_name, n.known_as, n.sex, n.age, n.state, n.town, n.languages, n.known_for, n.story, n.outfit, n.care_notes, n.nominator_name, n.relationship, n.phone, n.email.toLowerCase(), n.found_via],
   );
   return res.insertId;
 }

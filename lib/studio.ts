@@ -7,7 +7,7 @@ import { fullAddress } from './site';
 
 export const naira = (n: number | string | null | undefined) => `₦${Math.round(Number(n) || 0).toLocaleString('en-NG')}`;
 // Reads amounts typed like "₦150,000" or "150000" as whole naira.
-export const toNaira = (v: string) => Math.max(0, Math.round(Number(String(v).replace(/[^\d.]/g, '')) || 0));
+export { toNaira } from './rules';
 
 // Today and tomorrow in Lagos time (UTC+1), as YYYY-MM-DD.
 export function lagosDate(offsetDays = 0) {
@@ -106,7 +106,8 @@ export const countNewEnquiries = async () => Number((await q<{ n: number }>("SEL
 // ---------------- orders ----------------
 
 export type Order = { id: number; client_id: number; title: string; package_name: string | null; gallery_id: number | null; delivered_at: string | null; cancelled_at: string | null; notes: string | null; created_at: string };
-export type Item = { description: string; qty: number; price: number };
+export type { Item } from './rules';
+import type { Item } from './rules';
 export type Invoice = { id: number; order_id: number; number: string; token: string; version: number; items: string; discount: number; total: number; deposit: number; due_date: string | null; note: string | null; sent_at: string | null; updated_at: string };
 export type Payment = { id: number; order_id: number; amount: number; method: string; paid_on: string; reference: string | null; note: string | null; created_at: string };
 export type Booking = { id: number; order_id: number; token: string; session_date: string; session_time: string; duration_min: number; place: 'studio' | 'location'; address: string; notes: string | null; confirmed_at: string | null; change_request: string | null; change_requested_at: string | null; reminder_sent_at: string | null };
@@ -177,9 +178,8 @@ export async function setOrderFields(id: number, f: Partial<Pick<Order, 'title' 
 
 // ---------------- invoices ----------------
 
-export function invoiceTotal(items: Item[], discount: number) {
-  return Math.max(0, items.reduce((s, i) => s + Math.round(i.qty * i.price), 0) - discount);
-}
+export { invoiceTotal } from './rules';
+import { invoiceTotal } from './rules';
 
 export async function saveInvoice(orderId: number, items: Item[], discount: number, deposit: number, due: string | null, note: string | null, markSent: boolean) {
   const total = invoiceTotal(items, discount);
@@ -193,11 +193,11 @@ export async function saveInvoice(orderId: number, items: Item[], discount: numb
       [JSON.stringify(items), discount, total, deposit, due, note, version, existing.id]);
     id = existing.id;
   } else {
-    const n = Number((await q<{ n: number }>('SELECT COUNT(*) AS n FROM invoices'))[0]?.n || 0);
-    const number = `TB-${1001 + n}`;
+    // The number comes from the invoice's own ID, so two invoices can never share one.
     const res = await exec('INSERT INTO invoices (order_id, number, token, items, discount, total, deposit, due_date, note) VALUES (?,?,?,?,?,?,?,?,?)',
-      [orderId, number, token(), JSON.stringify(items), discount, total, deposit, due, note]);
+      [orderId, `TB-new-${token().slice(0, 8)}`, token(), JSON.stringify(items), discount, total, deposit, due, note]);
     id = res.insertId; version = 1;
+    await exec('UPDATE invoices SET number = ? WHERE id = ?', [`TB-${1000 + id}`, id]);
   }
   if (markSent) await exec('UPDATE invoices SET sent_at = NOW() WHERE id = ?', [id]);
   const last = (await q<{ version: number; items: string; total: number }>('SELECT version, items, total FROM invoice_versions WHERE invoice_id = ? ORDER BY id DESC LIMIT 1', [id]))[0];

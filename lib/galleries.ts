@@ -1,4 +1,5 @@
 import 'server-only';
+import { autoSendDue, isExpiredOn, splitPicks } from './rules';
 import { randomBytes } from 'node:crypto';
 import { exec, q } from './db';
 import { photoKey, removeKeys, viewUrl } from './storage';
@@ -93,9 +94,7 @@ export async function galleriesForEmail(email: string) {
   return all.filter((g) => emailsOf(g).includes(email.toLowerCase()));
 }
 
-export function isExpired(g: Gallery) {
-  return Boolean(g.expires_on && g.expires_on < new Date().toISOString().slice(0, 10));
-}
+export const isExpired = (g: Gallery) => isExpiredOn(g.expires_on);
 
 export async function deleteGallery(id: number) {
   const photos = await q<Photo>('SELECT * FROM photos WHERE gallery_id = ?', [id]);
@@ -147,10 +146,8 @@ export async function existingNames(galleryId: number, folder: Folder) {
 // Creates (or, when replacing, reuses) the photo record before its files are uploaded.
 export async function preparePhoto(galleryId: number, folder: Folder, filename: string) {
   const existing = (await q<{ id: number }>('SELECT id FROM photos WHERE gallery_id = ? AND folder = ? AND filename = ?', [galleryId, folder, filename]))[0];
-  if (existing) {
-    await exec('UPDATE photos SET ready = 0 WHERE id = ?', [existing.id]);
-    return existing.id;
-  }
+  // Replacing keeps the old photo visible until the new files arrive (they overwrite it in place).
+  if (existing) return existing.id;
   const max = (await q<{ m: number | null }>('SELECT MAX(sort_order) AS m FROM photos WHERE gallery_id = ? AND folder = ?', [galleryId, folder]))[0]?.m ?? 0;
   const res = await exec(
     'INSERT INTO photos (gallery_id, folder, filename, storage_key, sort_order) VALUES (?,?,?,?,?)',
@@ -188,7 +185,7 @@ export async function favouriteIds(galleryId: number, email: string) {
 export async function toggleFavourite(galleryId: number, photoId: number, email: string) {
   const e = email.toLowerCase();
   const res = await exec('DELETE FROM favourites WHERE photo_id = ? AND email = ?', [photoId, e]);
-  if (res.affectedRows === 0) await exec('INSERT INTO favourites (gallery_id, photo_id, email) VALUES (?,?,?)', [galleryId, photoId, e]);
+  if (res.affectedRows === 0) await exec('INSERT IGNORE INTO favourites (gallery_id, photo_id, email) VALUES (?,?,?)', [galleryId, photoId, e]);
   return res.affectedRows === 0;
 }
 
@@ -196,19 +193,7 @@ export async function submitSelection(galleryId: number, email: string, photoIds
   await exec('INSERT INTO selections (gallery_id, email, photo_ids, auto) VALUES (?,?,?,?)', [galleryId, email.toLowerCase(), photoIds.join(','), auto ? 1 : 0]);
 }
 
-// Package picks are the first N hearted; anything after that is an extra (charged per photo).
-export function splitPicks<T>(ids: T[], limit: number) {
-  return limit > 0 ? { pkg: ids.slice(0, limit), extra: ids.slice(limit) } : { pkg: ids, extra: [] as T[] };
-}
-
-// "₦5,000" × 3 → "₦15,000". Returns null if the price isn't a plain amount.
-export function extraTotal(price: string | null, count: number) {
-  if (!price || !count) return null;
-  const n = Number(price.replace(/[^\d.]/g, ''));
-  if (!n) return null;
-  const sym = price.trim().match(/^[^\d\s]+/)?.[0] || '';
-  return `${sym}${(n * count).toLocaleString('en-NG')}`;
-}
+export { extraTotal, splitPicks } from './rules';
 
 // Hearted unedited photos for one person, in hearting order.
 async function uneditedHearts(galleryId: number, email: string) {
@@ -252,17 +237,13 @@ export async function selectionsReport(g: Gallery): Promise<SelectionRow[]> {
 export async function selectionsToAutoSend() {
   const gs = await q<Gallery>("SELECT * FROM galleries WHERE stage = 'selection'");
   const due: { gallery: Gallery; email: string; ids: number[] }[] = [];
-  const today = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
   for (const g of gs) {
     if (isExpired(g)) continue;
     for (const email of emailsOf(g)) {
       if ((await q('SELECT id FROM selections WHERE gallery_id = ? AND email = ? LIMIT 1', [g.id, email])).length) continue;
       const hearts = await uneditedHearts(g.id, email);
       if (!hearts.length) continue;
-      const last = new Date(hearts[hearts.length - 1].created_at).getTime();
-      const quiet = Date.now() - last > 24 * 3600000;
-      const deadline = g.choose_by ? String(g.choose_by).slice(0, 10) < today : false;
-      if (quiet || deadline) due.push({ gallery: g, email, ids: hearts.map((h) => h.photo_id) });
+      if (autoSendDue(new Date(hearts[hearts.length - 1].created_at).getTime(), g.choose_by, Date.now())) due.push({ gallery: g, email, ids: hearts.map((h) => h.photo_id) });
     }
   }
   return due;

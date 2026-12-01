@@ -10,7 +10,7 @@ export type StoryRow = {
   id: number; slug: string; status: 'draft' | 'published'; source: 'manual' | 'ai'; title: string; category: string;
   excerpt: string | null; lead: string | null; body: string; cover_key: string | null; cover_alt: string | null;
   location: string | null; session_type: string | null; styling: string | null; keywords: string | null;
-  instagram_id: string | null; instagram_url: string | null; published_at: string | null; created_at: string; updated_at: string;
+  published_at: string | null; created_at: string; updated_at: string;
 };
 
 export const CATEGORIES = ['Portraits', 'Events', 'Heritage', 'Guides & tips'] as const;
@@ -26,7 +26,7 @@ function toStory(r: StoryRow): Story {
   return {
     slug: r.slug, title: r.title, category: (CATEGORIES as readonly string[]).includes(r.category) ? (r.category as Story['category']) : 'Portraits',
     excerpt: r.excerpt || '', cover: { src: mediaSrc(r.cover_key), alt: r.cover_alt || r.title }, date: (r.published_at || r.created_at).slice(0, 10),
-    location: r.location || 'Ibadan', session: r.session_type || undefined, styling: r.styling || undefined, instagramUrl: r.instagram_url || undefined,
+    location: r.location || 'Ibadan', session: r.session_type || undefined, styling: r.styling || undefined,
     keywords: (r.keywords || '').split(',').map((k) => k.trim()).filter(Boolean), lead: r.lead || '', body,
   };
 }
@@ -65,10 +65,10 @@ export type StoryInput = Partial<Omit<StoryRow, 'id' | 'created_at' | 'updated_a
 export async function createStory(s: StoryInput) {
   const slug = await uniqueSlug(s.slug || s.title);
   const res = await exec(
-    `INSERT INTO stories (slug, status, source, title, category, excerpt, lead, body, cover_key, cover_alt, location, session_type, styling, keywords, instagram_id, instagram_url)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO stories (slug, status, source, title, category, excerpt, lead, body, cover_key, cover_alt, location, session_type, styling, keywords)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [slug, 'draft', s.source || 'manual', s.title, s.category || 'Portraits', s.excerpt || null, s.lead || null, s.body || '[]', s.cover_key || null, s.cover_alt || null,
-      s.location || null, s.session_type || null, s.styling || null, s.keywords || null, s.instagram_id || null, s.instagram_url || null],
+      s.location || null, s.session_type || null, s.styling || null, s.keywords || null],
   );
   return res.insertId;
 }
@@ -101,7 +101,6 @@ export async function addWorkPhoto(p: { category: string; media_base: string; ex
 }
 export const listWorkPhotos = () => q<WorkPhoto & { title: string | null; status: string | null }>(
   'SELECT w.*, s.title, s.status FROM work_photos w LEFT JOIN stories s ON s.id = w.story_id ORDER BY w.created_at DESC, w.id DESC LIMIT 500');
-export const photosForStory = (storyId: number) => q<WorkPhoto>('SELECT * FROM work_photos WHERE story_id = ? ORDER BY sort_order, id', [storyId]);
 export const setWorkPhoto = (id: number, f: { category?: string; hidden?: boolean; alt?: string; in_work?: boolean }) => {
   const sets: string[] = []; const vals: (string | number)[] = [];
   if (f.category) { sets.push('category = ?'); vals.push(f.category); }

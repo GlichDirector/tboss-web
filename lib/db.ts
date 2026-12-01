@@ -213,26 +213,9 @@ const schema = [
     session_type VARCHAR(120) NULL,
     styling VARCHAR(160) NULL,
     keywords VARCHAR(400) NULL,
-    instagram_id VARCHAR(40) NULL,
-    instagram_url VARCHAR(255) NULL,
     published_at DATE NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
-  // (instagram_posts is no longer used; kept so older data isn't lost)
-  `CREATE TABLE IF NOT EXISTS instagram_posts (
-    id VARCHAR(40) PRIMARY KEY,
-    caption TEXT NULL,
-    permalink VARCHAR(255) NULL,
-    media_type VARCHAR(20) NULL,
-    posted_at DATETIME NULL,
-    image_key VARCHAR(255) NULL,
-    width INT NOT NULL DEFAULT 0,
-    height INT NOT NULL DEFAULT 0,
-    tag VARCHAR(20) NOT NULL DEFAULT 'Portrait',
-    hidden TINYINT(1) NOT NULL DEFAULT 0,
-    story_id INT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   // ---- Work photos (posted from the admin) ----
   `CREATE TABLE IF NOT EXISTS work_photos (
@@ -270,7 +253,6 @@ const schema = [
     relationship VARCHAR(80) NOT NULL,
     phone VARCHAR(40) NOT NULL,
     email VARCHAR(200) NOT NULL,
-    sponsor VARCHAR(20) NOT NULL DEFAULT 'me',
     found_via VARCHAR(60) NULL,
     notes TEXT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

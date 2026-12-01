@@ -33,8 +33,8 @@ export function photoKey(galleryId: number, folder: string, photoId: number, var
 function sign(parts: string) {
   return createHmac('sha256', process.env.SESSION_SECRET || 'dev').update(parts).digest('base64url');
 }
-function localUrl(method: 'GET' | 'PUT', key: string, seconds: number, filename?: string) {
-  const exp = Math.floor(Date.now() / 1000) + seconds;
+function localUrl(method: 'GET' | 'PUT', key: string, seconds: number, filename?: string, from = Date.now()) {
+  const exp = Math.floor(from / 1000) + seconds;
   const dl = filename || '';
   const sig = sign(`${method}|${key}|${exp}|${dl}`);
   return `/api/storage?${new URLSearchParams({ key, exp: String(exp), sig, dl, m: method })}`;
@@ -52,9 +52,14 @@ export async function uploadUrl(key: string, contentType = 'image/jpeg') {
   return getSignedUrl(s3(), new PutObjectCommand({ Bucket: bucket(), Key: key, ContentType: contentType }), { expiresIn: 900 });
 }
 
+// Viewing links are signed as of the start of the current 6-hour window and last 12 hours.
+// So a link always has at least 6 hours left (a gallery left open over lunch still works),
+// and it stays the same address for hours, letting browsers reuse photos they already have.
+const WINDOW = 6 * 3600 * 1000;
 export async function viewUrl(key: string) {
-  if (local) return localUrl('GET', key, 3600);
-  return getSignedUrl(s3(), new GetObjectCommand({ Bucket: bucket(), Key: key }), { expiresIn: 3600 });
+  const from = Math.floor(Date.now() / WINDOW) * WINDOW;
+  if (local) return localUrl('GET', key, 12 * 3600, undefined, from);
+  return getSignedUrl(s3(), new GetObjectCommand({ Bucket: bucket(), Key: key }), { expiresIn: 12 * 3600, signingDate: new Date(from) });
 }
 
 export async function downloadUrl(key: string, filename: string) {
@@ -75,7 +80,10 @@ export async function removeKeys(keys: string[]) {
     await Promise.all(keys.map((k) => fs.rm(path.join(process.cwd(), '.storage', k), { force: true })));
     return;
   }
-  await s3().send(new DeleteObjectsCommand({ Bucket: bucket(), Delete: { Objects: keys.map((Key) => ({ Key })) } }));
+  // R2 deletes at most 1,000 files per request (3 per photo), so big galleries go in batches.
+  for (let i = 0; i < keys.length; i += 1000) {
+    await s3().send(new DeleteObjectsCommand({ Bucket: bucket(), Delete: { Objects: keys.slice(i, i + 1000).map((Key) => ({ Key })) } }));
+  }
 }
 
 // Server-side save and read (AI drafting reads photos with this). Small files only.

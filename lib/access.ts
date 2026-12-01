@@ -3,6 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { getUser, type User } from './auth';
 import { getStaff } from './team';
 import { emailsOf, getGalleryBySlug, isExpired, type Gallery } from './galleries';
+import { mayOpenGallery } from './rules';
 
 export type Access = { gallery: Gallery; user: User | null; admin: boolean };
 
@@ -20,9 +21,10 @@ export async function galleryAccess(slug: string, key: string | null | undefined
   const user = await getUser();
   const staff = user ? await getStaff() : null;
   const admin = Boolean(staff?.areas.has('galleries'));
-  if (admin) return { gallery, user, admin };
-  if (gallery.stage === 'draft' || isExpired(gallery)) return null;
-  const listed = Boolean(user && emailsOf(gallery).includes(user.email.toLowerCase()));
-  if (listed || keyMatches(key, gallery.access_key)) return { gallery, user, admin };
-  return null;
+  const ok = mayOpenGallery({
+    staff: admin, stage: gallery.stage, expired: isExpired(gallery),
+    listedEmail: Boolean(user && emailsOf(gallery).includes(user.email.toLowerCase())),
+    keyOk: keyMatches(key, gallery.access_key),
+  });
+  return ok ? { gallery, user, admin } : null;
 }

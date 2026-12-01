@@ -1,6 +1,5 @@
 import type { NextConfig } from 'next';
 
-const year = 'public, max-age=31536000, immutable';
 const month = 'public, max-age=2592000, stale-while-revalidate=86400';
 
 const nextConfig: NextConfig = {
@@ -12,7 +11,6 @@ const nextConfig: NextConfig = {
     return [
       { source: '/photos/:path*', headers: [{ key: 'Cache-Control', value: month }] },
       { source: '/brand/:path*', headers: [{ key: 'Cache-Control', value: month }] },
-      { source: '/_next/static/:path*', headers: [{ key: 'Cache-Control', value: year }] },
     ];
   },
 };

@@ -4,14 +4,13 @@ import { studio } from './site';
 import { dbConfigured } from './db';
 import { saveEnquiry } from './studio';
 import { sendMail, sendTemplate } from './mail';
+import { tooMany } from './rateLimit';
 
 export type FormState = { ok: boolean; error?: string; firstName?: string; email?: string; type?: string };
 
 const clean = (v: FormDataEntryValue | null, max = 2000) => String(v ?? '').trim().slice(0, max);
 const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
 const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-
-const sendEmail = sendMail;
 
 export async function sendEnquiry(_prev: FormState, form: FormData): Promise<FormState> {
   // Spam trap: real people never fill this hidden field.
@@ -28,6 +27,7 @@ export async function sendEnquiry(_prev: FormState, form: FormData): Promise<For
 
   if (!name) return { ok: false, error: 'Please add your name so we know who to reply to.' };
   if (!isEmail(email)) return { ok: false, error: 'Please check your email address. We reply by email.' };
+  if (await tooMany('enquiry')) return { ok: false, error: 'You’ve sent a few messages already. Please try again in an hour, or call or WhatsApp us.' };
 
   const rows: [string, string][] = [
     ['Session', type], ['Name', name], ['Email', email], ['Phone / WhatsApp', phone], ['Date', date],
@@ -49,7 +49,7 @@ export async function sendEnquiry(_prev: FormState, form: FormData): Promise<For
     }
   }
 
-  const toStudio = await sendEmail(
+  const toStudio = await sendMail(
     process.env.STUDIO_INBOX || studio.email,
     `New ${type.toLowerCase()} enquiry from ${name}`,
     `<div style="font-family:Arial,sans-serif;font-size:15px;color:#1F1A16"><h2 style="font-weight:600">New enquiry</h2><table>${table}</table></div>`,
@@ -58,7 +58,9 @@ export async function sendEnquiry(_prev: FormState, form: FormData): Promise<For
   if (!toStudio && !stored) return { ok: false, error: 'Sorry, your enquiry didn’t send. Please try again, or call or WhatsApp us.' };
 
   const firstName = name.split(/\s+/)[0];
-  await sendTemplate('enquiry', email, { first_name: firstName, session_type: type.toLowerCase() }, { rows: rows.filter(([, v]) => v) as [string, string][] });
+  // The confirmation repeats only the basics, never the free-text message, so the form can't be used to send other people arbitrary text.
+  const echo = rows.filter(([k, v]) => v && k !== 'Message' && k !== 'Found us via') as [string, string][];
+  await sendTemplate('enquiry', email, { first_name: firstName, session_type: type.toLowerCase() }, { rows: echo });
 
   return { ok: true, firstName, email, type };
 }
@@ -67,7 +69,8 @@ export async function subscribe(_prev: FormState, form: FormData): Promise<FormS
   if (clean(form.get('company'))) return { ok: true };
   const email = clean(form.get('email'), 200);
   if (!isEmail(email)) return { ok: false, error: 'Please enter a valid email address.' };
+  if (await tooMany('subscribe')) return { ok: false, error: 'Please try again later.' };
   // Phase 3 stores subscribers in the database; until then the studio gets an email.
-  await sendEmail(process.env.STUDIO_INBOX || studio.email, 'New Journal subscriber', `<p>${escapeHtml(email)} subscribed to the Journal.</p>`);
+  await sendMail(process.env.STUDIO_INBOX || studio.email, 'New Journal subscriber', `<p>${escapeHtml(email)} subscribed to the Journal.</p>`);
   return { ok: true, email };
 }

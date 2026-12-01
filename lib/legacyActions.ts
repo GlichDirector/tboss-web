@@ -5,6 +5,7 @@ import { saveNomination, SW_STATES } from './legacy';
 import { brandedEmail, esc, notifyStudio, sendMail } from './mail';
 import { siteOrigin } from './auth';
 import { studio } from './site';
+import { tooMany } from './rateLimit';
 
 export type NominationState = { ok: boolean; error?: string; field?: string; elder?: string; email?: string };
 
@@ -30,7 +31,6 @@ export async function nominateElder(_prev: NominationState, form: FormData): Pro
     relationship: clean(form.get('relationship'), 80),
     phone: clean(form.get('phone'), 40),
     email: clean(form.get('email'), 200),
-    sponsor: 'free',
     found_via: clean(form.get('found_via'), 60) || null,
   };
 
@@ -47,6 +47,7 @@ export async function nominateElder(_prev: NominationState, form: FormData): Pro
   if (!isEmail(n.email)) return fail('email', 'Please check your email address.');
   if (form.get('consent_family') !== 'on') return fail('consent_family', 'Please confirm the elder and their family are happy to take part.');
   if (form.get('consent_rights') !== 'on') return fail('consent_rights', 'Please confirm you agree to how the photos, videos and story will be used.');
+  if (await tooMany('nomination', 5)) return { ok: false, error: `You’ve sent a few nominations already. Please try again in an hour, or call or WhatsApp us on ${studio.phoneDisplay}.` };
 
   let stored = false;
   if (dbConfigured()) {

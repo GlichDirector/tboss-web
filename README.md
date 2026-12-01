@@ -1,53 +1,51 @@
 # Tboss Photography website
 
 The public website, client galleries and studio admin for Tboss Photography, Ibadan.
+Built with Next.js, hosted on Hostinger (Node.js web app) and deployed from this GitHub repository.
 
-Built with Next.js. Hosted on Hostinger (Node.js web app), deployed from this GitHub repository.
+## What's in it
 
-## Build phases
-
-1. **Public site** (done): Home, Work, Journal, Story pages, About, Contact form, gallery sign-in page, privacy page, sitemap and Google structured data.
-2. **Client galleries** (done): Google sign-in, uploads to Cloudflare R2 with duplicate replace/skip, Unedited / Edited folders, cover photo, client selection with package limit, logged downloads, studio admin at /admin.
-3. **Studio admin** (done): dashboard with to-dos, clients (type-in import, returning clients), website enquiries, orders with invoice (versions, resend), manual payments with receipts, session booking with client Confirm page, day-before reminders, calendar, orders board, payments list, settings (packages, bank details).
-4. **Website & team** (done): Pages & design editor with live preview, Journal editor, Work posts (Portraits / Events / Heritage) with an optional AI-written Journal article for approval, email wording editor with test send, team invites with roles.
+- **Public site:** Home, Work (Portraits / Events / Heritage pages), Journal and stories, Preserving Legacy (elder nominations), About, Contact, privacy page.
+- **Client galleries** (`/g/<slug>?k=<key>`): view with the private link; Google sign-in to heart, select and download. Unedited and Edited folders, package limit with an Extra selection, pop-up when the package is full.
+- **Studio admin** (`/admin`): dashboard, clients, enquiries, Legacy nominations, orders, invoices (`/invoice/<token>`), payments, bookings with client confirmation (`/confirm/<token>`), calendar, galleries, Work posts with optional AI-written Journal article, Journal editor, Pages & design editor, email wording, Analytics, team roles, settings.
 
 ## Where to change things
 
-- Studio details (phone, email, address, reply time): `lib/site.ts`
-- Website text, photos, FAQs, Journal and emails: in the studio admin (Website section). `lib/content.ts` only holds the starting defaults.
+- Studio details (phone, email, address): `lib/site.ts`
+- Website text, photos, FAQs, Journal, Preserving Legacy page and emails: in the admin (Website section). `lib/content.ts` and `lib/siteContent.ts` only hold the starting defaults.
 - Colours and spacing: `app/globals.css`
+- Business rules (invoice totals, package and extra picks, who may open a gallery): `lib/rules.ts`, covered by `npm test`.
 
 ## Hostinger settings
 
-- Framework: Next.js · Build command: `npm run build` · Start command: `npm start`
-- Node.js: 20 or newer
+- Build command `npm run build`, start command `npm start`, Node.js 20 or newer.
 - Environment variables: see `.env.example`. Add them in Hostinger, never in GitHub.
-
-Without `RESEND_API_KEY` the contact form still works and records enquiries in the app log instead of emailing them.
-
-## Phase 2 notes
-
-- Studio admin: `/admin`. Only Google accounts listed in `ADMIN_EMAILS` can sign in.
-- Database tables are created automatically on first use. Nothing to run by hand.
-- Cloudflare R2 needs a CORS rule so browsers can upload: allowed origin = the site address, methods PUT and GET, header Content-Type.
-- Local testing: `STORAGE_DRIVER=local` keeps photos on disk, and `DEV_LOGIN=1` allows test sign-in, but only when `SITE_URL` is a localhost address.
-
-## Phase 3 notes
-
-- Scheduled job: in hPanel → Advanced → Cron Jobs, run once a day or every hour (reminders go out from 8 AM Lagos time):
+- Owners: Google accounts listed in `ADMIN_EMAILS`. Others are invited in Team (Full access, Editor, Assistant, Bookkeeper).
+- Database tables are created automatically on first use.
+- Scheduled job (hPanel → Advanced → Cron Jobs), once a day or every hour:
   `curl -s "https://tbossphotography.com/api/cron/daily?key=YOUR_CRON_SECRET"`
-- Client pages: `/invoice/[token]` (invoice with bank details, print to PDF) and `/confirm/[token]` (confirm or request a change).
+  It sends day-before reminders (from 8 AM Lagos time), hands in client selections that were hearted but never sent (after a quiet day or the choose-by date), and clears visit records older than 13 months.
 
-## Phase 4 notes
+## Email (Resend)
 
-- Roles: owners come from `ADMIN_EMAILS`; others are invited in Team (Full access, Editor, Assistant, Bookkeeper).
-- Public images uploaded in the admin are served from R2 through `/media/...`. Client gallery photos never are.
-- Public pages refresh within 5 minutes of a change, or immediately after Publish.
-- Work posts: Admin → Work. Photos are resized in the browser to 640/1080/1600/2400 px WebP (`work/<id>/w1600.webp`) and served by `/media` with a one-year cache.
-- Client gallery photos: originals are stored untouched for download; previews are 1200 px (grid) and 2560 px (full screen).
+- `RESEND_API_KEY` and `EMAIL_FROM` (`Tboss Photography <hello@tbossphotography.com>`) in Hostinger.
+- tbossphotography.com must show **Verified** in Resend → Domains (DKIM TXT `resend._domainkey`, CNAMEs `send` and `rsend`). Don't touch the existing MX records.
+- When an email fails, the admin says why in plain words and offers the link to send on WhatsApp.
+- The public forms allow 5 sends per hour from one visitor, and confirmation emails never repeat the visitor's message.
+
+## Photos (Cloudflare R2)
+
+- R2 needs a CORS rule so browsers can upload: allowed origin = the site address, methods PUT and GET, header Content-Type.
+- Client gallery originals are stored untouched for download; previews are 1200 px (grid) and 2560 px (full screen). Viewing links last at least 6 hours and stay the same for hours so browsers can reuse them.
+- Website photos (Work, Pages & design, Journal) are resized in the browser to 640/1080/1600/2400 px WebP and served by `/media/...` with a one-year cache. Client gallery photos never go through `/media`.
 
 ## Search engines
 
-- `sitemap.xml` lists every page, category page, article and photo. `robots.txt` points to it.
-- Publishing a story, posting to Work or saving a page notifies Bing and others instantly (IndexNow, key at `/indexnow-key.txt`).
-- Google: add the site in Search Console, verify with `GOOGLE_SITE_VERIFICATION`, then submit `sitemap.xml` once.
+- `sitemap.xml` lists every page, category page, story and photo; `robots.txt` points to it.
+- Publishing a story, posting to Work or saving a page notifies Bing and others at once (IndexNow, key at `/indexnow-key.txt`).
+- Google: the domain is verified in Search Console by DNS; submit `sitemap.xml` once.
+
+## Local testing
+
+- `STORAGE_DRIVER=local` keeps photos on disk in `.storage/`; `DEV_LOGIN=1` allows `/api/auth/dev?email=...` sign-in, but only when `SITE_URL` is a localhost address.
+- `npm test` checks the business rules in `lib/rules.ts`.

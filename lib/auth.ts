@@ -44,11 +44,6 @@ export function isAdminEmail(email: string | undefined | null) {
   return list.includes(email.toLowerCase());
 }
 
-export async function getAdmin(): Promise<User | null> {
-  const u = await getUser();
-  return u && isAdminEmail(u.email) ? u : null;
-}
-
 // Only allow redirects back into this site.
 export function safeNext(next: string | null | undefined, fallback = '/') {
   return next && next.startsWith('/') && !next.startsWith('//') ? next : fallback;

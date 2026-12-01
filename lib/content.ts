@@ -86,7 +86,6 @@ export type Story = {
   location: string;
   session?: string;
   styling?: string;
-  instagramUrl?: string;
   keywords: string[];
   lead: string;
   body: Block[];

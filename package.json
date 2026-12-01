@@ -7,7 +7,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --no-warnings --test tests/*.test.ts"
   },
   "engines": {
     "node": ">=20.9"
@@ -19,7 +20,7 @@
     "@fontsource/manrope": "^5.2.6",
     "jose": "^6.2.14",
     "mysql2": "^3.24.6",
-    "next": "16.4.3",
+    "next": "^16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1"
