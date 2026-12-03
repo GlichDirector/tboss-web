@@ -81,7 +81,7 @@ function ImageField({ value, onChange, label, size = 1800 }: { value: string; on
     <div className="field">
       <span className="legend">{label}</span>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-        <img src={value} alt="" style={{ width: 84, height: 64, objectFit: 'cover', borderRadius: 6, background: '#EFE7DA' }} />
+        <img src={value} alt="" style={{ width: 84, height: 64, objectFit: 'cover', borderRadius: 6, background: '#EFEDE9' }} />
         <button type="button" className="btn btn-outline a-sm" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Uploading…' : 'Replace photo'}</button>
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={async (e) => {
           const f = e.target.files?.[0]; e.target.value = '';
