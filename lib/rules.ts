@@ -43,3 +43,21 @@ export function mayOpenGallery(o: { staff: boolean; stage: string; expired: bool
   if (o.stage === 'draft' || o.expired) return false;
   return o.listedEmail || o.keyOk;
 }
+
+// Splits photos into zip parts of about 2 GB each (by full-size bytes, in gallery order),
+// so a "download all" stays manageable on a phone. The gallery page and the zip route both use this,
+// so "Part 2" always means the same photos.
+export const ZIP_PART_BYTES = 2 * 1024 ** 3;
+export function zipParts<T extends { bytes: number }>(photos: T[], max = ZIP_PART_BYTES): T[][] {
+  const parts: T[][] = [];
+  let cur: T[] = [];
+  let size = 0;
+  for (const p of photos) {
+    const b = Number(p.bytes) || 0;
+    if (cur.length && size + b > max) { parts.push(cur); cur = []; size = 0; }
+    cur.push(p);
+    size += b;
+  }
+  if (cur.length) parts.push(cur);
+  return parts;
+}

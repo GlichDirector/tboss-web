@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
-import { addSectionAction, deleteSectionAction, movePhotosAction, moveSectionAction, renameSectionAction } from '@/app/admin/actions';
+import { addSectionAction, deletePhotosAction, deleteSectionAction, movePhotosAction, moveSectionAction, renameSectionAction } from '@/app/admin/actions';
 import { PhotoTile } from './GalleryTools';
 import NavIcon from './NavIcon';
 
@@ -69,7 +69,7 @@ export function SectionBar({ galleryId, tab, current, sections, total, unsorted 
   );
 }
 
-// The photo grid, with tick boxes to move several photos into a section at once.
+// The photo grid, with tick boxes to move several photos into a section, or delete them, at once.
 export function PhotoGrid({ galleryId, photos, sections, coverId, counts }: {
   galleryId: number; photos: Ph[]; sections: { id: number; name: string }[]; coverId: number | null; counts: Record<number, number>;
 }) {
@@ -78,6 +78,11 @@ export function PhotoGrid({ galleryId, photos, sections, coverId, counts }: {
   const [to, setTo] = useState('');
   const name = new Map(sections.map((s) => [s.id, s.name]));
   const toggle = (id: number) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const remove = () => {
+    const n = picked.length;
+    if (!confirm(`Delete ${n} photo${n > 1 ? 's' : ''}? ${n > 1 ? 'They' : 'It'} will be removed from the gallery and from storage. This can’t be undone.`)) return;
+    start(async () => { await deletePhotosAction(galleryId, picked); setPicked([]); });
+  };
   const move = () => start(async () => {
     await movePhotosAction(galleryId, picked, to === 'none' ? null : Number(to));
     setPicked([]); setTo('');
@@ -85,29 +90,32 @@ export function PhotoGrid({ galleryId, photos, sections, coverId, counts }: {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {sections.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between', fontSize: 13, position: 'sticky', top: 0, zIndex: 5, background: '#fff', padding: '8px 0' }}>
-          <span className="a-sub">{picked.length ? `${picked.length} photo${picked.length > 1 ? 's' : ''} ticked` : 'Tick photos to move them into a section.'}</span>
-          <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <button type="button" className="a-link" onClick={() => setPicked(picked.length === photos.length ? [] : photos.map((p) => p.id))}>{picked.length === photos.length ? 'Untick all' : 'Tick all'}</button>
-            <label htmlFor="moveto" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Move to section</label>
-            <select id="moveto" className="input" value={to} onChange={(e) => setTo(e.target.value)} style={{ minHeight: 36, width: 'auto' }} disabled={!picked.length}>
-              <option value="">Move to…</option>
-              {sections.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              <option value="none">No section</option>
-            </select>
-            <button type="button" className="btn btn-dark a-sm" style={{ minHeight: 36 }} disabled={!picked.length || !to || busy} onClick={move}>{busy ? 'Moving…' : 'Move'}</button>
-          </span>
-        </div>
-      )}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between', fontSize: 13, position: 'sticky', top: 0, zIndex: 5, background: '#fff', padding: '8px 0', borderBottom: picked.length ? '1px solid #ECEAE6' : '1px solid transparent' }}>
+        <span className="a-sub">{picked.length ? `${picked.length} photo${picked.length > 1 ? 's' : ''} ticked` : `Tick photos to ${sections.length ? 'move or ' : ''}delete several at once.`}</span>
+        <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <button type="button" className="a-link" onClick={() => setPicked(picked.length === photos.length ? [] : photos.map((p) => p.id))}>{picked.length === photos.length ? 'Untick all' : `Tick all ${photos.length}`}</button>
+          {sections.length > 0 && (
+            <>
+              <label htmlFor="moveto" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Move to section</label>
+              <select id="moveto" className="input" value={to} onChange={(e) => setTo(e.target.value)} style={{ minHeight: 36, width: 'auto' }} disabled={!picked.length}>
+                <option value="">Move to…</option>
+                {sections.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                <option value="none">No section</option>
+              </select>
+              <button type="button" className="btn btn-dark a-sm" style={{ minHeight: 36 }} disabled={!picked.length || !to || busy} onClick={move}>{busy ? 'Working…' : 'Move'}</button>
+            </>
+          )}
+          <button type="button" className="btn btn-outline a-sm a-danger" style={{ minHeight: 36 }} disabled={!picked.length || busy} onClick={remove}>Delete{picked.length ? ` ${picked.length}` : ''}</button>
+        </span>
+      </div>
       <div className="a-photos" style={{ opacity: busy ? 0.6 : 1 }}>
         {photos.map((p) => (
           <PhotoTile key={p.id} galleryId={galleryId} photo={p} isCover={coverId === p.id} picks={counts[p.id] || 0} section={p.section_id ? name.get(p.section_id) : undefined}
-            tick={sections.length > 0 ? (
+            tick={(
               <label style={{ position: 'absolute', bottom: 8, left: 8, width: 32, height: 32, borderRadius: 8, background: 'rgba(255,255,255,0.94)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
                 <input type="checkbox" checked={picked.includes(p.id)} onChange={() => toggle(p.id)} aria-label={`Tick ${p.filename}`} style={{ width: 17, height: 17, accentColor: '#9E3F35', margin: 0 }} />
               </label>
-            ) : undefined} />
+            )} />
         ))}
       </div>
     </div>

@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { siteOrigin } from '@/lib/auth';
 import { assertArea } from '@/lib/team';
 import {
-  addSection, createGallery, deleteGallery, deletePhoto, deleteSection, moveSection, renameSection, sectionIn, setPhotosSection, emailsOf, existingNames, getGallery, getPhoto, markReady, preparePhoto, updateGallery,
+  addSection, createGallery, deleteGallery, deletePhoto, deletePhotos, deleteSection, moveSection, renameSection, sectionIn, setPhotosSection, emailsOf, existingNames, getGallery, getPhoto, markReady, preparePhoto, updateGallery,
   type Folder, type Stage,
 } from '@/lib/galleries';
 import { lastMailError, sendTemplate } from '@/lib/mail';
@@ -191,4 +191,11 @@ export async function movePhotosAction(galleryId: number, photoIds: number[], se
   await admin();
   await setPhotosSection(galleryId, photoIds, await sectionIn(galleryId, sectionId));
   revalidatePath(`/admin/galleries/${galleryId}`);
+}
+
+export async function deletePhotosAction(galleryId: number, photoIds: number[]) {
+  await admin();
+  const n = await deletePhotos(galleryId, photoIds.slice(0, 5000));
+  revalidatePath(`/admin/galleries/${galleryId}`);
+  return n;
 }

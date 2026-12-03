@@ -69,8 +69,8 @@ export default async function ClientGallery({ params, searchParams }: Props) {
       stage={g.stage}
       admin={a.admin}
       user={a.user ? { email: a.user.email, name: a.user.name } : null}
-      unedited={unedited.map(({ id, filename, width, height, thumb, web, section_id }) => ({ id, filename, width, height, thumb, web, section: section_id }))}
-      edited={edited.map(({ id, filename, width, height, thumb, web, section_id }) => ({ id, filename, width, height, thumb, web, section: section_id }))}
+      unedited={unedited.map(({ id, filename, width, height, thumb, web, section_id, bytes }) => ({ id, filename, width, height, thumb, web, section: section_id, bytes }))}
+      edited={edited.map(({ id, filename, width, height, thumb, web, section_id, bytes }) => ({ id, filename, width, height, thumb, web, section: section_id, bytes }))}
       sections={sections.map(({ id, name }) => ({ id, name }))}
       initialFavs={favs}
       limit={g.selection_limit}

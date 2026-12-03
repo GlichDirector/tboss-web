@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { autoSendDue, extraTotal, invoiceTotal, isExpiredOn, mayOpenGallery, splitPicks, toNaira } from '../lib/rules.ts';
+import { autoSendDue, extraTotal, invoiceTotal, isExpiredOn, mayOpenGallery, splitPicks, toNaira, zipParts } from '../lib/rules.ts';
 
 test('money: amounts typed with symbols and commas', () => {
   assert.equal(toNaira('₦150,000'), 150000);
@@ -52,4 +52,11 @@ test('galleries: who may open one', () => {
   assert.equal(isExpiredOn('2026-12-01', Date.parse('2026-12-02T10:00:00Z')), true);
   assert.equal(isExpiredOn('2026-12-02', Date.parse('2026-12-02T10:00:00Z')), false);
   assert.equal(isExpiredOn(null), false);
+});
+
+test('zip parts never pass the size limit and keep every photo in order', () => {
+  const photos = [5, 4, 3, 9, 1, 12].map((bytes, id) => ({ id, bytes }));
+  const parts = zipParts(photos, 10);
+  assert.deepEqual(parts.map((p) => p.map((x) => x.id)), [[0, 1], [2], [3, 4], [5]]);
+  assert.deepEqual(zipParts([], 10), []);
 });

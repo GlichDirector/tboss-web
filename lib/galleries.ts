@@ -1,5 +1,6 @@
 import 'server-only';
 import { autoSendDue, isExpiredOn, splitPicks } from './rules';
+export { zipParts } from './rules';
 import { randomBytes } from 'node:crypto';
 import { exec, q } from './db';
 import { photoKey, removeKeys, viewUrl } from './storage';
@@ -178,6 +179,22 @@ export async function deletePhoto(galleryId: number, photoId: number) {
   await exec('DELETE FROM photos WHERE id = ?', [photoId]);
   await exec('DELETE FROM favourites WHERE photo_id = ?', [photoId]);
   await exec('UPDATE galleries SET cover_photo_id = NULL WHERE id = ? AND cover_photo_id = ?', [galleryId, photoId]);
+}
+
+// Deletes many photos at once: one storage request per 1,000 files instead of one per photo.
+export async function deletePhotos(galleryId: number, photoIds: number[]) {
+  const ids = photoIds.filter((n) => Number.isInteger(n) && n > 0);
+  if (!ids.length) return 0;
+  const marks = ids.map(() => '?').join(',');
+  const rows = await q<Photo>(`SELECT * FROM photos WHERE gallery_id = ? AND id IN (${marks})`, [galleryId, ...ids]);
+  if (!rows.length) return 0;
+  await removeKeys(rows.flatMap((p) => (['original', 'web', 'thumb'] as const).map((v) => photoKey(galleryId, p.folder, p.id, v))));
+  const found = rows.map((p) => p.id);
+  const m = found.map(() => '?').join(',');
+  await exec(`DELETE FROM photos WHERE gallery_id = ? AND id IN (${m})`, [galleryId, ...found]);
+  await exec(`DELETE FROM favourites WHERE photo_id IN (${m})`, found);
+  await exec(`UPDATE galleries SET cover_photo_id = NULL WHERE id = ? AND cover_photo_id IN (${m})`, [galleryId, ...found]);
+  return found.length;
 }
 
 // ---------- sections (e.g. Church wedding, Reception, After party) ----------

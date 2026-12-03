@@ -109,6 +109,18 @@ export async function getObject(key: string): Promise<Buffer> {
   return Buffer.from(await res.Body!.transformToByteArray());
 }
 
+// Streams a file without loading it all into memory (used to build zip downloads).
+export async function objectStream(key: string): Promise<ReadableStream<Uint8Array>> {
+  if (local) {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const { Readable } = await import('node:stream');
+    return Readable.toWeb(fs.createReadStream(path.join(process.cwd(), '.storage', key))) as ReadableStream<Uint8Array>;
+  }
+  const res = await s3().send(new GetObjectCommand({ Bucket: bucket(), Key: key }));
+  return res.Body!.transformToWebStream() as ReadableStream<Uint8Array>;
+}
+
 // True when the error means the file really doesn't exist (as opposed to a passing hiccup).
 export const isMissing = (e: unknown) => {
   const err = e as { name?: string; code?: string; $metadata?: { httpStatusCode?: number } };

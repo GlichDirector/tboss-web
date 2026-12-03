@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
 import { sendSelection, toggleFav } from '@/app/g/[slug]/actions';
 import { ChevronLeft, ChevronRight, PersonIcon } from './Icons';
+import { zipParts } from '@/lib/rules';
 
-type P = { id: number; filename: string; width: number; height: number; thumb: string; web: string; section?: number | null };
+type P = { id: number; filename: string; width: number; height: number; thumb: string; web: string; section?: number | null; bytes?: number };
 type Props = {
   slug: string; accessKey: string; title: string; clientName: string; meta: string; cover: string | null;
   stage: 'draft' | 'selection' | 'finished'; admin: boolean; user: { email: string; name: string } | null;
@@ -33,6 +34,7 @@ export default function GalleryView(p: Props) {
   const [fullPopup, setFullPopup] = useState(false);
   const [fullSeen, setFullSeen] = useState(false);
   const [sec, setSec] = useState<number | 'other' | null>(null);
+  const [zipOpen, setZipOpen] = useState(false);
 
   const here = `/g/${p.slug}${p.accessKey ? `?k=${encodeURIComponent(p.accessKey)}` : ''}`;
   const signInHref = `/api/auth/google?next=${encodeURIComponent(here)}`;
@@ -71,6 +73,17 @@ export default function GalleryView(p: Props) {
       else if (r.error) setToast(r.error);
     });
   }, [p.user, p.slug, p.accessKey, p.limit, p.extraPrice, selecting, sent, favs, picks.length, fullSeen]);
+
+  // "Download all" for what's on screen: the whole folder, one section, or the favourites.
+  const zipScope = favView ? 'favs' : sec === null ? 'all' : String(sec);
+  const zipLabel = favView ? 'Download favourites' : sec === null ? 'Download all' : 'Download this section';
+  const zipHref = (part: number) => `/g/${p.slug}/zip?${new URLSearchParams({ ...(p.accessKey ? { k: p.accessKey } : {}), folder, scope: zipScope, part: String(part) })}`;
+  const sizeText = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1024 ** 2))} MB`);
+  const downloadAll = () => {
+    if (!p.user) { setPrompt('download'); return; }
+    if (zipParts(shown.map((x) => ({ bytes: x.bytes || 0 }))).length > 1) setZipOpen(true);
+    else window.location.href = zipHref(1);
+  };
 
   const download = (id: number) => {
     if (!p.user) { setPrompt('download'); return; }
@@ -140,6 +153,11 @@ export default function GalleryView(p: Props) {
             <button type="button" className="g-btn" aria-pressed={favView} onClick={() => setFavView((v) => !v)} disabled={editedWaiting}>
               <Heart on={favView} />{selecting ? 'My selection' : 'Favourites'} ({folderFavs})
             </button>
+            {canDownload && shown.length > 0 && (
+              <button type="button" className="g-btn g-primary" onClick={downloadAll}>
+                <Down />{zipLabel} ({shown.length})
+              </button>
+            )}
             {selecting && (
               <button type="button" className="g-btn g-primary" onClick={submit} disabled={busy || Boolean(sent)} style={{ opacity: !sent && !folderFavs ? 0.55 : 1 }}>
                 <Send />{sent ? 'Selection sent ✓' : 'Send selection'}
@@ -262,6 +280,27 @@ export default function GalleryView(p: Props) {
           </div>
         </div>
       )}
+
+      {zipOpen && (() => {
+        const parts = zipParts(shown.map((x) => ({ ...x, bytes: x.bytes || 0 })));
+        return (
+          <div className="lightbox" style={{ alignItems: 'center', justifyContent: 'center', padding: 24 }} onClick={(e) => { if (e.target === e.currentTarget) setZipOpen(false); }}>
+            <div role="dialog" aria-modal="true" aria-labelledby="ziptitle" className="g-modal">
+              <h2 id="ziptitle" className="serif" style={{ margin: 0, fontSize: 32, lineHeight: 1.1 }}>Download your photos</h2>
+              <p style={{ margin: 0, color: '#625850', fontSize: 15 }}>{shown.length} full-size photos, about {sizeText(shown.reduce((t, x) => t + (x.bytes || 0), 0))}. To keep each download a manageable size, they come in {parts.length} parts. Download each one; a phone on Wi-Fi works best.</p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {parts.map((part, i) => (
+                  <a key={i} href={zipHref(i + 1)} className="btn" style={{ width: '100%', justifyContent: 'space-between', border: '1px solid rgba(31,26,22,0.2)', background: '#fff', color: '#1F1A16' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Down />Part {i + 1} of {parts.length}</span>
+                    <span style={{ fontSize: 13, color: '#625850' }}>{part.length} photo{part.length === 1 ? "" : "s"} · {sizeText(part.reduce((t, x) => t + x.bytes, 0))}</span>
+                  </a>
+                ))}
+              </div>
+              <button type="button" onClick={() => setZipOpen(false)} style={{ border: 0, background: 'none', color: '#625850', fontWeight: 600, cursor: 'pointer', minHeight: 44 }}>Close</button>
+            </div>
+          </div>
+        );
+      })()}
 
       {prompt && (
         <div className="lightbox" style={{ alignItems: 'center', justifyContent: 'center', padding: 24 }} onClick={(e) => { if (e.target === e.currentTarget) setPrompt(null); }}>
