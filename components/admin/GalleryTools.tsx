@@ -64,17 +64,18 @@ export function StageControls({ id, stage, hasUnedited, hasEdited }: { id: numbe
   );
 }
 
-export function PhotoTile({ galleryId, photo, isCover, picks }: { galleryId: number; photo: { id: number; filename: string; thumb: string; width: number; height: number }; isCover: boolean; picks: number }) {
+export function PhotoTile({ galleryId, photo, isCover, picks, section, tick }: { galleryId: number; photo: { id: number; filename: string; thumb: string; width: number; height: number }; isCover: boolean; picks: number; section?: string; tick?: React.ReactNode }) {
   const [busy, start] = useTransition();
   const [gone, setGone] = useState(false);
   if (gone) return null;
   return (
     <figure className="a-tile" style={{ opacity: busy ? 0.5 : 1 }}>
-      <div className="a-tile-img" style={{ aspectRatio: `${photo.width || 4} / ${photo.height || 5}` }}><img src={photo.thumb} alt={photo.filename} loading="lazy" /></div>
+      <div className="a-tile-img" style={{ position: 'relative', aspectRatio: `${photo.width || 4} / ${photo.height || 5}` }}><img src={photo.thumb} alt={photo.filename} loading="lazy" />{tick}</div>
       {isCover && <span className="a-cover">Cover</span>}
       {picks > 0 && <span className="a-picks" title="Clients who picked or saved this photo">♥ {picks}</span>}
       <figcaption>
         <span className="a-fn" title={photo.filename}>{photo.filename}</span>
+        {section && <span className="a-hint" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{section}</span>}
         <span style={{ display: 'flex', gap: 10 }}>
           {!isCover && <button type="button" className="a-link" onClick={() => start(() => setCoverAction(galleryId, photo.id))}>Set cover</button>}
           <button type="button" className="a-link a-danger" onClick={() => { if (confirm(`Delete ${photo.filename}? This can’t be undone.`)) start(async () => { await deletePhotoAction(galleryId, photo.id); setGone(true); }); }}>Delete</button>

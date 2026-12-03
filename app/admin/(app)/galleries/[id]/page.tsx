@@ -3,10 +3,11 @@ import { requireArea } from '@/lib/team';
 import { notFound } from 'next/navigation';
 import Uploader from '@/components/admin/Uploader';
 import GalleryForm from '@/components/admin/GalleryForm';
-import { CopyButton, DeleteGallery, PhotoTile, StageControls } from '@/components/admin/GalleryTools';
+import { CopyButton, DeleteGallery, StageControls } from '@/components/admin/GalleryTools';
+import { PhotoGrid, SectionBar } from '@/components/admin/GallerySections';
 import { updateGalleryAction } from '@/app/admin/actions';
 import { siteOrigin } from '@/lib/auth';
-import { downloadsReport, extraTotal, favouriteCounts, getGallery, listPhotos, selectionsReport, type Gallery } from '@/lib/galleries';
+import { downloadsReport, extraTotal, favouriteCounts, getGallery, listPhotos, listSections, selectionsReport, type Gallery } from '@/lib/galleries';
 import { formatDate } from '@/lib/content';
 import { orderIdForGallery } from '@/lib/studio';
 
@@ -15,17 +16,21 @@ const tabs = [
 ] as const;
 const stageLabel = { draft: 'Draft · not shared', selection: 'Client choosing', finished: 'Delivered' } as const;
 
-export default async function ManageGallery({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; new?: string }> }) {
+export default async function ManageGallery({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; new?: string; s?: string }> }) {
   await requireArea('galleries');
   const id = Number((await params).id);
-  const { tab = 'unedited', new: isNew } = await searchParams;
+  const { tab = 'unedited', new: isNew, s: secParam = 'all' } = await searchParams;
   const g = await getGallery(id);
   if (!g) notFound();
 
-  const [unedited, edited, counts] = await Promise.all([listPhotos(id, 'unedited'), listPhotos(id, 'edited'), favouriteCounts(id)]);
+  const [unedited, edited, counts, sections] = await Promise.all([listPhotos(id, 'unedited'), listPhotos(id, 'edited'), favouriteCounts(id), listSections(id)]);
   const link = `${siteOrigin()}/g/${g.slug}?k=${g.access_key}`;
   const orderId = await orderIdForGallery(id);
-  const folderPhotos = tab === 'edited' ? edited : unedited;
+  const allInFolder = tab === 'edited' ? edited : unedited;
+  const curSection = sections.find((x) => String(x.id) === secParam) || null;
+  const current = curSection ? String(curSection.id) : secParam === 'none' ? 'none' : 'all';
+  const folderPhotos = current === 'all' ? allInFolder : allInFolder.filter((p) => (current === 'none' ? !p.section_id : p.section_id === curSection!.id));
+  const secCounts = sections.map((x) => ({ id: x.id, name: x.name, count: allInFolder.filter((p) => p.section_id === x.id).length }));
 
   return (
     <>
@@ -48,7 +53,7 @@ export default async function ManageGallery({ params, searchParams }: { params: 
 
       <div className="a-cols">
         <div style={{ minWidth: 0 }}>
-          <nav className="a-tabs" aria-label="Gallery sections">
+          <nav className="a-tabs" aria-label="Gallery tabs">
             {tabs.map(([k, label]) => (
               <Link key={k} href={`/admin/galleries/${id}?tab=${k}`} aria-current={tab === k ? 'page' : undefined}>
                 {label}{k === 'unedited' ? ` (${unedited.length})` : k === 'edited' ? ` (${edited.length})` : ''}
@@ -58,13 +63,12 @@ export default async function ManageGallery({ params, searchParams }: { params: 
 
           {(tab === 'unedited' || tab === 'edited') && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <Uploader galleryId={id} folder={tab} />
+              <SectionBar galleryId={id} tab={tab} current={current} sections={secCounts} total={allInFolder.length} unsorted={allInFolder.filter((p) => !p.section_id).length} />
+              <Uploader key={current} galleryId={id} folder={tab} sectionId={curSection?.id ?? null} sectionName={curSection?.name ?? ''} />
               {folderPhotos.length === 0 ? (
-                <p className="a-sub">No {tab} photos yet.</p>
+                <p className="a-sub">{curSection ? `No ${tab} photos in ${curSection.name} yet. Drop them above to upload straight into this section.` : `No ${tab} photos yet.`}</p>
               ) : (
-                <div className="a-photos">
-                  {folderPhotos.map((p) => <PhotoTile key={p.id} galleryId={id} photo={p} isCover={g.cover_photo_id === p.id} picks={counts[p.id] || 0} />)}
-                </div>
+                <PhotoGrid galleryId={id} photos={folderPhotos} sections={sections.map((x) => ({ id: x.id, name: x.name }))} coverId={g.cover_photo_id} counts={counts} />
               )}
             </div>
           )}

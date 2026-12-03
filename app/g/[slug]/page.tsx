@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import GalleryView from '@/components/GalleryView';
 import { galleryAccess } from '@/lib/access';
-import { coverUrl, emailsOf, favouriteIds, latestSelection, listPhotos } from '@/lib/galleries';
+import { coverUrl, emailsOf, favouriteIds, latestSelection, listPhotos, listSections } from '@/lib/galleries';
 import { formatDate } from '@/lib/content';
 import { siteUrl, studio } from '@/lib/site';
 
@@ -48,12 +48,13 @@ export default async function ClientGallery({ params, searchParams }: Props) {
   }
 
   const g = a.gallery;
-  const [unedited, edited, cover, favs, sel] = await Promise.all([
+  const [unedited, edited, cover, favs, sel, sections] = await Promise.all([
     listPhotos(g.id, 'unedited'),
     listPhotos(g.id, 'edited'),
     coverUrl(g),
     a.user ? favouriteIds(g.id, a.user.email) : Promise.resolve([] as number[]),
     a.user ? latestSelection(g.id, a.user.email) : Promise.resolve(null),
+    listSections(g.id),
   ]);
   const meta = [g.session_date ? formatDate(g.session_date) : null, g.location, `${unedited.length + edited.length} photos`].filter(Boolean).join(' · ');
 
@@ -68,8 +69,9 @@ export default async function ClientGallery({ params, searchParams }: Props) {
       stage={g.stage}
       admin={a.admin}
       user={a.user ? { email: a.user.email, name: a.user.name } : null}
-      unedited={unedited.map(({ id, filename, width, height, thumb, web }) => ({ id, filename, width, height, thumb, web }))}
-      edited={edited.map(({ id, filename, width, height, thumb, web }) => ({ id, filename, width, height, thumb, web }))}
+      unedited={unedited.map(({ id, filename, width, height, thumb, web, section_id }) => ({ id, filename, width, height, thumb, web, section: section_id }))}
+      edited={edited.map(({ id, filename, width, height, thumb, web, section_id }) => ({ id, filename, width, height, thumb, web, section: section_id }))}
+      sections={sections.map(({ id, name }) => ({ id, name }))}
       initialFavs={favs}
       limit={g.selection_limit}
       extraPrice={g.extra_price}

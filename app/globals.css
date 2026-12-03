@@ -679,3 +679,11 @@ img.pic[data-failed] { font-size: 0; }
 .a-shell .a-todo li a { background: #F7F6F3; }
 .a-shell .a-pkg, .a-shell .pe-item, .a-shell .a-selset { background: #F7F6F3; }
 .a-shell .eb-var { background: #EFEDE9; }
+
+/* Client gallery: section tabs (Church wedding, Reception…) */
+.g-secs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.g-secs::-webkit-scrollbar { display: none; }
+.g-sec-tab { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(243, 238, 230, 0.22); background: transparent; color: #F3EEE6; font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.g-sec-tab span { font-size: 12px; opacity: 0.6; }
+.g-sec-tab[aria-pressed='true'] { background: #F3EEE6; color: #0E0D0C; border-color: #F3EEE6; font-weight: 600; }
+.g-sec-tab:focus-visible { outline: 2px solid #D6A77A; outline-offset: 2px; }

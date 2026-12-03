@@ -5,12 +5,13 @@ import { useCallback, useEffect, useMemo, useState, useTransition } from 'react'
 import { sendSelection, toggleFav } from '@/app/g/[slug]/actions';
 import { ChevronLeft, ChevronRight, PersonIcon } from './Icons';
 
-type P = { id: number; filename: string; width: number; height: number; thumb: string; web: string };
+type P = { id: number; filename: string; width: number; height: number; thumb: string; web: string; section?: number | null };
 type Props = {
   slug: string; accessKey: string; title: string; clientName: string; meta: string; cover: string | null;
   stage: 'draft' | 'selection' | 'finished'; admin: boolean; user: { email: string; name: string } | null;
   unedited: P[]; edited: P[]; initialFavs: number[]; limit: number; extraPrice: string | null;
   chooseBy: string | null; expires: string | null; sentAt: string | null; registered?: boolean;
+  sections?: { id: number; name: string }[];
 };
 
 const Heart = ({ on }: { on: boolean }) => (
@@ -31,13 +32,18 @@ export default function GalleryView(p: Props) {
   const [busy, start] = useTransition();
   const [fullPopup, setFullPopup] = useState(false);
   const [fullSeen, setFullSeen] = useState(false);
+  const [sec, setSec] = useState<number | 'other' | null>(null);
 
   const here = `/g/${p.slug}${p.accessKey ? `?k=${encodeURIComponent(p.accessKey)}` : ''}`;
   const signInHref = `/api/auth/google?next=${encodeURIComponent(here)}`;
   const selecting = p.stage === 'selection' && folder === 'unedited';
   const editedWaiting = folder === 'edited' && p.edited.length === 0;
   const photos = folder === 'edited' ? p.edited : p.unedited;
-  const shown = favView ? photos.filter((x) => favs.includes(x.id)) : photos;
+  // Sections (e.g. Church wedding, Reception) that have photos in this folder, plus "More photos" for the rest.
+  const secTabs = (p.sections || []).filter((s) => photos.some((x) => x.section === s.id));
+  const hasOther = secTabs.length > 0 && photos.some((x) => !x.section || !secTabs.some((s) => s.id === x.section));
+  const inSec = (x: P) => (sec === null ? true : sec === 'other' ? !secTabs.some((s) => s.id === x.section) : x.section === sec);
+  const shown = favView ? photos.filter((x) => favs.includes(x.id)) : secTabs.length ? photos.filter(inSec) : photos;
   const folderFavs = photos.filter((x) => favs.includes(x.id)).length;
   // Picks in the order they were hearted: the first ones fill the package, the rest are extras.
   const uneditedIds = useMemo(() => new Set(p.unedited.map((x) => x.id)), [p.unedited]);
@@ -120,7 +126,7 @@ export default function GalleryView(p: Props) {
         <div className="g-bar-in">
           <nav aria-label="Gallery folders" className="g-tabs">
             {(['unedited', 'edited'] as const).map((f) => (
-              <button key={f} type="button" aria-pressed={folder === f && !favView} className="g-tab" onClick={() => { setFolder(f); setFavView(false); setToast(''); }}>
+              <button key={f} type="button" aria-pressed={folder === f && !favView} className="g-tab" onClick={() => { setFolder(f); setFavView(false); setToast(''); setSec(null); }}>
                 {f === 'unedited' ? 'Unedited' : 'Edited'} ({f === 'unedited' ? p.unedited.length : p.edited.length})
               </button>
             ))}
@@ -172,6 +178,18 @@ export default function GalleryView(p: Props) {
       {toast && (
         <div className="g-wrap" style={{ paddingTop: 16 }} role="status">
           <div className="g-toast">{toast}<button type="button" aria-label="Dismiss" onClick={() => setToast('')}>×</button></div>
+        </div>
+      )}
+
+      {secTabs.length > 0 && !favView && !editedWaiting && (
+        <div className="g-wrap" style={{ paddingTop: 20 }}>
+          <nav aria-label="Parts of the day" className="g-secs">
+            <button type="button" className="g-sec-tab" aria-pressed={sec === null} onClick={() => setSec(null)}>All <span>{photos.length}</span></button>
+            {secTabs.map((s) => (
+              <button key={s.id} type="button" className="g-sec-tab" aria-pressed={sec === s.id} onClick={() => setSec(s.id)}>{s.name} <span>{photos.filter((x) => x.section === s.id).length}</span></button>
+            ))}
+            {hasOther && <button type="button" className="g-sec-tab" aria-pressed={sec === 'other'} onClick={() => setSec('other')}>More photos <span>{photos.filter((x) => !secTabs.some((s) => s.id === x.section)).length}</span></button>}
+          </nav>
         </div>
       )}
 

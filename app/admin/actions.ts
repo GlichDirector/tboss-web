@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { siteOrigin } from '@/lib/auth';
 import { assertArea } from '@/lib/team';
 import {
-  createGallery, deleteGallery, deletePhoto, emailsOf, existingNames, getGallery, getPhoto, markReady, preparePhoto, updateGallery,
+  addSection, createGallery, deleteGallery, deletePhoto, deleteSection, moveSection, renameSection, sectionIn, setPhotosSection, emailsOf, existingNames, getGallery, getPhoto, markReady, preparePhoto, updateGallery,
   type Folder, type Stage,
 } from '@/lib/galleries';
 import { lastMailError, sendTemplate } from '@/lib/mail';
@@ -118,12 +118,12 @@ export async function checkNamesAction(galleryId: number, folder: Folder, names:
   return names.filter((n) => have.has(n));
 }
 
-export async function prepareUploadAction(galleryId: number, folder: Folder, filename: string, originalType: string) {
+export async function prepareUploadAction(galleryId: number, folder: Folder, filename: string, originalType: string, sectionId: number | null = null) {
   await admin();
   const g = await getGallery(galleryId);
   if (!g) throw new Error('Gallery not found.');
   const name = filename.replace(/[\\/]/g, '_').slice(0, 250);
-  const photoId = await preparePhoto(galleryId, folder, name);
+  const photoId = await preparePhoto(galleryId, folder, name, await sectionIn(galleryId, sectionId));
   return {
     photoId,
     original: await uploadUrl(photoKey(galleryId, folder, photoId, 'original'), originalType || 'image/jpeg'),
@@ -141,5 +141,43 @@ export async function confirmUploadAction(galleryId: number, photoId: number, wi
 
 export async function refreshGallery(galleryId: number) {
   await admin();
+  revalidatePath(`/admin/galleries/${galleryId}`);
+}
+
+// ----- sections inside a gallery -----
+const sectionName = (v: string) => v.replace(/\s+/g, ' ').trim().slice(0, 80);
+
+export async function addSectionAction(galleryId: number, name: string) {
+  await admin();
+  const n = sectionName(name);
+  if (!n) return { error: 'Type a name for the section, like Reception.' };
+  const id = await addSection(galleryId, n);
+  revalidatePath(`/admin/galleries/${galleryId}`);
+  return { id };
+}
+
+export async function renameSectionAction(galleryId: number, id: number, name: string) {
+  await admin();
+  const n = sectionName(name);
+  if (!n) return;
+  await renameSection(galleryId, id, n);
+  revalidatePath(`/admin/galleries/${galleryId}`);
+}
+
+export async function deleteSectionAction(galleryId: number, id: number) {
+  await admin();
+  await deleteSection(galleryId, id);
+  revalidatePath(`/admin/galleries/${galleryId}`);
+}
+
+export async function moveSectionAction(galleryId: number, id: number, dir: -1 | 1) {
+  await admin();
+  await moveSection(galleryId, id, dir);
+  revalidatePath(`/admin/galleries/${galleryId}`);
+}
+
+export async function movePhotosAction(galleryId: number, photoIds: number[], sectionId: number | null) {
+  await admin();
+  await setPhotosSection(galleryId, photoIds, await sectionIn(galleryId, sectionId));
   revalidatePath(`/admin/galleries/${galleryId}`);
 }

@@ -34,7 +34,10 @@ export type Photo = {
   height: number;
   bytes: number;
   sort_order: number;
+  section_id: number | null;
 };
+
+export type Section = { id: number; gallery_id: number; name: string; sort_order: number };
 
 export type PhotoView = Photo & { thumb: string; web: string };
 
@@ -99,7 +102,7 @@ export const isExpired = (g: Gallery) => isExpiredOn(g.expires_on);
 export async function deleteGallery(id: number) {
   const photos = await q<Photo>('SELECT * FROM photos WHERE gallery_id = ?', [id]);
   await removeKeys(photos.flatMap((p) => (['original', 'web', 'thumb'] as const).map((v) => photoKey(id, p.folder, p.id, v))));
-  for (const t of ['photos', 'favourites', 'selections', 'downloads']) await exec(`DELETE FROM ${t} WHERE gallery_id = ?`, [id]);
+  for (const t of ['photos', 'favourites', 'selections', 'downloads', 'gallery_sections']) await exec(`DELETE FROM ${t} WHERE gallery_id = ?`, [id]);
   await exec('DELETE FROM galleries WHERE id = ?', [id]);
 }
 
@@ -107,7 +110,7 @@ export async function deleteGallery(id: number) {
 
 export async function listPhotos(galleryId: number, folder: Folder): Promise<PhotoView[]> {
   const rows = await q<Photo>(
-    'SELECT id, gallery_id, folder, filename, width, height, bytes, sort_order FROM photos WHERE gallery_id = ? AND folder = ? AND ready = 1 ORDER BY sort_order, filename',
+    'SELECT id, gallery_id, folder, filename, width, height, bytes, sort_order, section_id FROM photos WHERE gallery_id = ? AND folder = ? AND ready = 1 ORDER BY sort_order, filename',
     [galleryId, folder],
   );
   return Promise.all(rows.map(async (p) => ({
@@ -144,14 +147,17 @@ export async function existingNames(galleryId: number, folder: Folder) {
 }
 
 // Creates (or, when replacing, reuses) the photo record before its files are uploaded.
-export async function preparePhoto(galleryId: number, folder: Folder, filename: string) {
+export async function preparePhoto(galleryId: number, folder: Folder, filename: string, sectionId: number | null = null) {
   const existing = (await q<{ id: number }>('SELECT id FROM photos WHERE gallery_id = ? AND folder = ? AND filename = ?', [galleryId, folder, filename]))[0];
   // Replacing keeps the old photo visible until the new files arrive (they overwrite it in place).
-  if (existing) return existing.id;
+  if (existing) {
+    if (sectionId) await exec('UPDATE photos SET section_id = ? WHERE id = ?', [sectionId, existing.id]);
+    return existing.id;
+  }
   const max = (await q<{ m: number | null }>('SELECT MAX(sort_order) AS m FROM photos WHERE gallery_id = ? AND folder = ?', [galleryId, folder]))[0]?.m ?? 0;
   const res = await exec(
-    'INSERT INTO photos (gallery_id, folder, filename, storage_key, sort_order) VALUES (?,?,?,?,?)',
-    [galleryId, folder, filename, '', (max || 0) + 1],
+    'INSERT INTO photos (gallery_id, folder, filename, storage_key, sort_order, section_id) VALUES (?,?,?,?,?,?)',
+    [galleryId, folder, filename, '', (max || 0) + 1, sectionId],
   );
   await exec('UPDATE photos SET storage_key = ? WHERE id = ?', [`galleries/${galleryId}/${folder}/${res.insertId}`, res.insertId]);
   return res.insertId;
@@ -172,6 +178,47 @@ export async function deletePhoto(galleryId: number, photoId: number) {
   await exec('DELETE FROM photos WHERE id = ?', [photoId]);
   await exec('DELETE FROM favourites WHERE photo_id = ?', [photoId]);
   await exec('UPDATE galleries SET cover_photo_id = NULL WHERE id = ? AND cover_photo_id = ?', [galleryId, photoId]);
+}
+
+// ---------- sections (e.g. Church wedding, Reception, After party) ----------
+
+export const listSections = (galleryId: number) =>
+  q<Section>('SELECT * FROM gallery_sections WHERE gallery_id = ? ORDER BY sort_order, id', [galleryId]);
+
+export async function sectionIn(galleryId: number, sectionId: number | null) {
+  if (!sectionId) return null;
+  const row = (await q<{ id: number }>('SELECT id FROM gallery_sections WHERE id = ? AND gallery_id = ?', [sectionId, galleryId]))[0];
+  return row ? row.id : null;
+}
+
+export async function addSection(galleryId: number, name: string) {
+  const max = (await q<{ m: number | null }>('SELECT MAX(sort_order) AS m FROM gallery_sections WHERE gallery_id = ?', [galleryId]))[0]?.m ?? 0;
+  const res = await exec('INSERT INTO gallery_sections (gallery_id, name, sort_order) VALUES (?,?,?)', [galleryId, name, (max || 0) + 1]);
+  return res.insertId;
+}
+
+export const renameSection = (galleryId: number, id: number, name: string) =>
+  exec('UPDATE gallery_sections SET name = ? WHERE id = ? AND gallery_id = ?', [name, id, galleryId]);
+
+// Deleting a section keeps its photos; they just go back to "No section".
+export async function deleteSection(galleryId: number, id: number) {
+  await exec('UPDATE photos SET section_id = NULL WHERE gallery_id = ? AND section_id = ?', [galleryId, id]);
+  await exec('DELETE FROM gallery_sections WHERE id = ? AND gallery_id = ?', [id, galleryId]);
+}
+
+export async function moveSection(galleryId: number, id: number, dir: -1 | 1) {
+  const list = await listSections(galleryId);
+  const i = list.findIndex((s) => s.id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  for (const [n, s] of list.entries()) await exec('UPDATE gallery_sections SET sort_order = ? WHERE id = ?', [n + 1, s.id]);
+}
+
+export async function setPhotosSection(galleryId: number, photoIds: number[], sectionId: number | null) {
+  const ids = photoIds.filter((n) => Number.isInteger(n) && n > 0);
+  if (!ids.length) return;
+  await exec(`UPDATE photos SET section_id = ? WHERE gallery_id = ? AND id IN (${ids.map(() => '?').join(',')})`, [sectionId, galleryId, ...ids]);
 }
 
 // ---------- favourites, selections, downloads ----------

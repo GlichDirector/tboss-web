@@ -29,7 +29,7 @@ async function put(url: string, body: Blob, type: string) {
   if (!res.ok) throw new Error(`upload failed (${res.status})`);
 }
 
-export default function Uploader({ galleryId, folder }: { galleryId: number; folder: 'unedited' | 'edited' }) {
+export default function Uploader({ galleryId, folder, sectionId = null, sectionName = '' }: { galleryId: number; folder: 'unedited' | 'edited'; sectionId?: number | null; sectionName?: string }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<Item[]>([]);
@@ -70,7 +70,7 @@ export default function Uploader({ galleryId, folder }: { galleryId: number; fol
         try {
           const web = await resized(file, 2560, 0.9);
           const thumb = await resized(file, 1200, 0.85);
-          const urls = await prepareUploadAction(galleryId, folder, file.name, file.type);
+          const urls = await prepareUploadAction(galleryId, folder, file.name, file.type, sectionId);
           await put(urls.thumb, thumb.blob, 'image/jpeg');
           await put(urls.web, web.blob, 'image/jpeg');
           await put(urls.original, file, file.type || 'image/jpeg');
@@ -97,7 +97,7 @@ export default function Uploader({ galleryId, folder }: { galleryId: number; fol
         onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); if (!running) choose(e.dataTransfer.files); }}
       >
-        <strong>Drop {folder} photos here</strong>
+        <strong>Drop {folder} photos here{sectionName ? <> into <span style={{ color: 'var(--oxblood)' }}>{sectionName}</span></> : ''}</strong>
         <span className="a-sub">JPEG, PNG or WebP · full size is kept for downloads; web-size copies are made automatically</span>
         <button type="button" className="btn btn-dark" disabled={running} onClick={() => input.current?.click()}>Choose photos</button>
         <input ref={input} type="file" accept={ACCEPT.join(',')} multiple hidden onChange={(e) => { if (e.target.files) choose(e.target.files); e.target.value = ''; }} />
