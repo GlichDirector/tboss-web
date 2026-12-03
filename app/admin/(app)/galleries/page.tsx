@@ -4,6 +4,7 @@ import { requireArea } from '@/lib/team';
 import { coverKey, listGalleries } from '@/lib/galleries';
 import { viewUrl } from '@/lib/storage';
 import { formatDate } from '@/lib/content';
+import { gb, uploadStatus } from '@/lib/uploadLimit';
 
 const stageLabel = { draft: 'Draft · not shared', selection: 'Client choosing', finished: 'Delivered' } as const;
 const stageTone = { draft: '#6B6460', selection: '#8A5A14', finished: '#2F6B45' } as const;
@@ -12,7 +13,7 @@ const FILTERS = [['all', 'All'], ['selection', 'Client choosing'], ['finished', 
 export default async function GalleriesAdmin({ searchParams }: { searchParams: Promise<{ show?: string; q?: string }> }) {
   await requireArea('galleries');
   const { show = 'all', q = '' } = await searchParams;
-  const all = await listGalleries();
+  const [all, up] = await Promise.all([listGalleries(), uploadStatus()]);
   const term = q.trim().toLowerCase();
   const rows = all.filter((g) => (show === 'all' || g.stage === show) && (!term || `${g.client_name} ${g.title} ${g.location || ''}`.toLowerCase().includes(term)));
   const covers = await Promise.all(rows.map(async (g) => { const k = await coverKey(g, 'thumb').catch(() => null); return k ? viewUrl(k) : null; }));
@@ -32,6 +33,17 @@ export default async function GalleriesAdmin({ searchParams }: { searchParams: P
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <div className="a-card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16, padding: 16 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><span className="a-sub">Uploaded today</span><strong>{gb(up.used)} of {gb(up.limit)}</strong></span>
+              <span className="a-progress"><span style={{ width: `${Math.min(100, (up.used / up.limit) * 100)}%`, background: up.used >= up.limit * 0.9 ? '#A12C22' : undefined }} /></span>
+              <span className="a-hint">Uploads stop for the day at {gb(up.limit)} and start again at midnight.</span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <span style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}><span className="a-sub">Stored in all galleries</span><strong>{gb(up.stored)}</strong></span>
+              <span className="a-hint">Photo storage is billed on this total. Deleting old, expired galleries brings it down.</span>
+            </div>
+          </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
             <nav aria-label="Show galleries" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {FILTERS.map(([k, l]) => (

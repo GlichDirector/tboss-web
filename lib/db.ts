@@ -66,6 +66,10 @@ const schema = [
     sort_order INT NOT NULL DEFAULT 0,
     KEY by_gallery (gallery_id, sort_order)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS upload_usage (
+    day DATE PRIMARY KEY,
+    bytes BIGINT NOT NULL DEFAULT 0
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   `CREATE TABLE IF NOT EXISTS favourites (
     gallery_id INT NOT NULL,
     photo_id INT NOT NULL,
@@ -289,6 +293,7 @@ const changes = [
   'ALTER TABLE work_photos ADD COLUMN in_work TINYINT(1) NOT NULL DEFAULT 1',
   'ALTER TABLE selections ADD COLUMN auto TINYINT(1) NOT NULL DEFAULT 0',
   'ALTER TABLE photos ADD COLUMN section_id INT NULL',
+  'ALTER TABLE photos ADD COLUMN stored_bytes BIGINT NULL',
 ];
 
 async function ready() {

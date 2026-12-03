@@ -11,6 +11,7 @@ import {
 import { lastMailError, sendTemplate } from '@/lib/mail';
 import { photoKey, uploadUrl } from '@/lib/storage';
 import { formatDate } from '@/lib/content';
+import { dailyLimit, gb, release, reserve } from '@/lib/uploadLimit';
 
 const admin = () => assertArea('galleries');
 
@@ -118,10 +119,14 @@ export async function checkNamesAction(galleryId: number, folder: Folder, names:
   return names.filter((n) => have.has(n));
 }
 
-export async function prepareUploadAction(galleryId: number, folder: Folder, filename: string, originalType: string, sectionId: number | null = null) {
+export async function prepareUploadAction(galleryId: number, folder: Folder, filename: string, originalType: string, sectionId: number | null = null, sizeBytes = 0) {
   await admin();
   const g = await getGallery(galleryId);
   if (!g) throw new Error('Gallery not found.');
+  const size = Math.max(0, Math.round(Number(sizeBytes) || 0));
+  if (!(await reserve(size))) {
+    return { error: `Today’s upload limit of ${gb(dailyLimit())} is reached. The rest can be uploaded tomorrow (it resets at midnight, Lagos time).` };
+  }
   const name = filename.replace(/[\\/]/g, '_').slice(0, 250);
   const photoId = await preparePhoto(galleryId, folder, name, await sectionIn(galleryId, sectionId));
   return {
@@ -132,11 +137,17 @@ export async function prepareUploadAction(galleryId: number, folder: Folder, fil
   };
 }
 
-export async function confirmUploadAction(galleryId: number, photoId: number, width: number, height: number, bytes: number) {
+// An upload that failed part-way gives its booked space back to today's allowance.
+export async function releaseUploadAction(sizeBytes: number) {
+  await admin();
+  await release(Math.max(0, Math.round(Number(sizeBytes) || 0)));
+}
+
+export async function confirmUploadAction(galleryId: number, photoId: number, width: number, height: number, bytes: number, storedBytes = 0) {
   await admin();
   const p = await getPhoto(photoId);
   if (!p || p.gallery_id !== galleryId) throw new Error('Photo not found.');
-  await markReady(photoId, galleryId, Math.round(width), Math.round(height), Math.round(bytes));
+  await markReady(photoId, galleryId, Math.round(width), Math.round(height), Math.round(bytes), Math.round(storedBytes) || null);
 }
 
 export async function refreshGallery(galleryId: number) {

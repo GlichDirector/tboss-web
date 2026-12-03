@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { checkNamesAction, confirmUploadAction, prepareUploadAction, refreshGallery } from '@/app/admin/actions';
+import { checkNamesAction, confirmUploadAction, prepareUploadAction, refreshGallery, releaseUploadAction } from '@/app/admin/actions';
 
 type Item = { file: File; status: 'waiting' | 'working' | 'done' | 'skipped' | 'failed'; note?: string };
 type Dup = { name: string; replace: boolean };
@@ -29,7 +29,7 @@ async function put(url: string, body: Blob, type: string) {
   if (!res.ok) throw new Error(`upload failed (${res.status})`);
 }
 
-export default function Uploader({ galleryId, folder, sectionId = null, sectionName = '' }: { galleryId: number; folder: 'unedited' | 'edited'; sectionId?: number | null; sectionName?: string }) {
+export default function Uploader({ galleryId, folder, sectionId = null, sectionName = '', used = 0, limit = 0 }: { galleryId: number; folder: 'unedited' | 'edited'; sectionId?: number | null; sectionName?: string; used?: number; limit?: number }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<Item[]>([]);
@@ -37,6 +37,10 @@ export default function Uploader({ galleryId, folder, sectionId = null, sectionN
   const [pending, setPending] = useState<File[]>([]);
   const [running, setRunning] = useState(false);
   const [drag, setDrag] = useState(false);
+  const [usedNow, setUsedNow] = useState(used);
+  const [capHit, setCapHit] = useState('');
+  const GB = 1024 ** 3;
+  const gbText = (b: number) => `${(b / GB).toFixed(1).replace(/\.0$/, "")} GB`;
 
   const done = items.filter((i) => i.status === 'done').length;
   const total = items.filter((i) => i.status !== 'skipped').length;
@@ -57,37 +61,55 @@ export default function Uploader({ galleryId, folder, sectionId = null, sectionN
   const [msg, alertMsg] = useState('');
 
   async function start(files: File[], skip: Set<string>) {
+    setCapHit('');
     const list: Item[] = files.map((file) => ({ file, status: skip.has(file.name) ? 'skipped' : 'waiting' }));
     setItems(list);
     setRunning(true);
     const update = (name: string, patch: Partial<Item>) => setItems((cur) => cur.map((it) => (it.file.name === name ? { ...it, ...patch } : it)));
     const queue = list.filter((i) => i.status === 'waiting').map((i) => i.file);
 
+    let stopped = '';
     const worker = async () => {
-      while (queue.length) {
+      while (queue.length && !stopped) {
         const file = queue.shift()!;
         update(file.name, { status: 'working' });
+        let booked = 0;
         try {
           const web = await resized(file, 2560, 0.9);
           const thumb = await resized(file, 1200, 0.85);
-          const urls = await prepareUploadAction(galleryId, folder, file.name, file.type, sectionId);
+          const size = file.size + web.blob.size + thumb.blob.size;
+          const urls = await prepareUploadAction(galleryId, folder, file.name, file.type, sectionId, size);
+          if ('error' in urls) {
+            stopped = urls.error || 'Upload limit reached.';
+            update(file.name, { status: 'failed', note: 'daily limit' });
+            queue.unshift(file);
+            break;
+          }
+          booked = size;
           await put(urls.thumb, thumb.blob, 'image/jpeg');
           await put(urls.web, web.blob, 'image/jpeg');
           await put(urls.original, file, file.type || 'image/jpeg');
-          await confirmUploadAction(galleryId, urls.photoId, web.dims.width, web.dims.height, file.size);
+          await confirmUploadAction(galleryId, urls.photoId, web.dims.width, web.dims.height, file.size, size);
+          setUsedNow((u) => u + size);
           update(file.name, { status: 'done' });
         } catch (e) {
+          if (booked) await releaseUploadAction(booked).catch(() => {});
           update(file.name, { status: 'failed', note: e instanceof Error ? e.message : 'failed' });
         }
       }
     };
     await Promise.all([worker(), worker(), worker()]);
+    if (stopped) {
+      const left = new Set(queue.map((f) => f.name));
+      setItems((cur) => cur.map((it) => (left.has(it.file.name) ? { ...it, status: 'failed', note: 'daily limit' } : it)));
+      setCapHit(stopped);
+    }
     setRunning(false);
     await refreshGallery(galleryId);
     router.refresh();
   }
 
-  const failed = items.filter((i) => i.status === 'failed');
+  const failed = items.filter((i) => i.status === 'failed' && i.note !== 'daily limit');
 
   return (
     <div className="a-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -102,6 +124,16 @@ export default function Uploader({ galleryId, folder, sectionId = null, sectionN
         <button type="button" className="btn btn-dark" disabled={running} onClick={() => input.current?.click()}>Choose photos</button>
         <input ref={input} type="file" accept={ACCEPT.join(',')} multiple hidden onChange={(e) => { if (e.target.files) choose(e.target.files); e.target.value = ''; }} />
       </div>
+      {limit > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13, flexWrap: 'wrap' }}>
+            <span className="a-sub">Uploaded today: <strong style={{ color: usedNow >= limit * 0.9 ? '#A12C22' : 'var(--ink)' }}>{gbText(usedNow)}</strong> of {gbText(limit)} daily limit</span>
+            <span className="a-sub">{usedNow >= limit ? 'Limit reached · resets at midnight' : `${gbText(Math.max(0, limit - usedNow))} left today`}</span>
+          </div>
+          <div className="a-progress" role="img" aria-label={`${gbText(usedNow)} of ${gbText(limit)} uploaded today`}><span style={{ width: `${Math.min(100, (usedNow / limit) * 100)}%`, background: usedNow >= limit * 0.9 ? '#A12C22' : undefined }} /></div>
+        </div>
+      )}
+      {capHit && <div className="alert" role="alert">{capHit} {items.filter((i) => i.note === 'daily limit').length} photo{items.filter((i) => i.note === 'daily limit').length === 1 ? ' was' : 's were'} not uploaded: choose them again tomorrow and the ones already here will be skipped.</div>}
       {msg && <div className="alert" role="alert">{msg}</div>}
 
       {items.length > 0 && (

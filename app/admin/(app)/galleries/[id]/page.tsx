@@ -10,6 +10,7 @@ import { siteOrigin } from '@/lib/auth';
 import { downloadsReport, extraTotal, favouriteCounts, getGallery, listPhotos, listSections, selectionsReport, type Gallery } from '@/lib/galleries';
 import { formatDate } from '@/lib/content';
 import { orderIdForGallery } from '@/lib/studio';
+import { dailyLimit, usedToday } from '@/lib/uploadLimit';
 
 const tabs = [
   ['unedited', 'Unedited'], ['edited', 'Edited'], ['selections', 'Selections'], ['downloads', 'Downloads'], ['settings', 'Details'],
@@ -23,7 +24,7 @@ export default async function ManageGallery({ params, searchParams }: { params: 
   const g = await getGallery(id);
   if (!g) notFound();
 
-  const [unedited, edited, counts, sections] = await Promise.all([listPhotos(id, 'unedited'), listPhotos(id, 'edited'), favouriteCounts(id), listSections(id)]);
+  const [unedited, edited, counts, sections, used] = await Promise.all([listPhotos(id, 'unedited'), listPhotos(id, 'edited'), favouriteCounts(id), listSections(id), usedToday()]);
   const link = `${siteOrigin()}/g/${g.slug}?k=${g.access_key}`;
   const orderId = await orderIdForGallery(id);
   const allInFolder = tab === 'edited' ? edited : unedited;
@@ -64,7 +65,7 @@ export default async function ManageGallery({ params, searchParams }: { params: 
           {(tab === 'unedited' || tab === 'edited') && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <SectionBar galleryId={id} tab={tab} current={current} sections={secCounts} total={allInFolder.length} unsorted={allInFolder.filter((p) => !p.section_id).length} />
-              <Uploader key={current} galleryId={id} folder={tab} sectionId={curSection?.id ?? null} sectionName={curSection?.name ?? ''} />
+              <Uploader key={current} galleryId={id} folder={tab} sectionId={curSection?.id ?? null} sectionName={curSection?.name ?? ''} used={used} limit={dailyLimit()} />
               {folderPhotos.length === 0 ? (
                 <p className="a-sub">{curSection ? `No ${tab} photos in ${curSection.name} yet. Drop them above to upload straight into this section.` : `No ${tab} photos yet.`}</p>
               ) : (

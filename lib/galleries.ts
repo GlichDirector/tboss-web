@@ -163,8 +163,8 @@ export async function preparePhoto(galleryId: number, folder: Folder, filename: 
   return res.insertId;
 }
 
-export async function markReady(photoId: number, galleryId: number, width: number, height: number, bytes: number) {
-  await exec('UPDATE photos SET ready = 1, width = ?, height = ?, bytes = ? WHERE id = ? AND gallery_id = ?', [width, height, bytes, photoId, galleryId]);
+export async function markReady(photoId: number, galleryId: number, width: number, height: number, bytes: number, storedBytes: number | null = null) {
+  await exec('UPDATE photos SET ready = 1, width = ?, height = ?, bytes = ?, stored_bytes = ? WHERE id = ? AND gallery_id = ?', [width, height, bytes, storedBytes, photoId, galleryId]);
 }
 
 export async function getPhoto(photoId: number) {
