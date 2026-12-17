@@ -24,7 +24,7 @@ export default async function CardPage({ params, searchParams }: { params: Promi
   return (
     <main id="main" className="lc-page">
       <h1 className="serif">Hi {v.client.name.split(/\s+/)[0]}, this is your card</h1>
-      <LoyaltyCard name={s.cardName} holder={v.client.name} filled={p.filled} size={p.size} next={p.next} number={`TB-${v.card.id}`} />
+      <LoyaltyCard name={s.cardName} holder={v.client.name} filled={p.filled} rewards={s.rewards} next={p.next} number={`TB-${v.card.id}`} total={v.stamps.length} />
       {failed && <div role="alert" className="alert">Your phone’s wallet didn’t answer. Please try again in a moment. Your stamps are safe here.</div>}
       {(appleReady() || googleReady()) && (
         <div className="lc-add">

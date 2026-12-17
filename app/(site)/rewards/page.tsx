@@ -18,7 +18,7 @@ export default async function RewardsPage({ searchParams }: { searchParams: Prom
       <div className="lc-join-text">
         <h1 className="h-section">A stamp for every shoot</h1>
         <p className="lede">Get the {s.cardName} card on your phone. Each paid shoot adds a stamp, and the card always shows what you’re working towards.</p>
-        <LoyaltyCard name={s.cardName} holder="Your name" filled={0} size={p.size} next={p.next} />
+        <LoyaltyCard name={s.cardName} holder="Your name" filled={0} rewards={s.rewards} next={p.next} />
         <ol className="lc-ladder">{s.rewards.map((r, i) => <li key={i}><span>{i + 1}</span>{r || 'Stamp'}</li>)}</ol>
       </div>
       <div className="lc-join-form"><JoinRewards refCode={String((await searchParams).ref || '').slice(0, 12)} /></div>

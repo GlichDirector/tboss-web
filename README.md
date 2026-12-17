@@ -53,6 +53,7 @@ Built with Next.js, hosted on Hostinger (Node.js web app) and deployed from this
 - Wallets are optional. With the `GOOGLE_WALLET_*` or `APPLE_*` variables set, the matching "Add to … Wallet" button appears.
 - Google Wallet starts in demo mode (test accounts only) until Google approves publishing access.
 - Apple: create a Pass Type ID and its certificate, and renew the certificate yearly or cards stop updating. iPhones call `/api/wallet/v1/...`, so `SITE_URL` must be https.
+- The cartoon lives in `lib/cardArt.ts`. After changing it, run `npm run card-art` to redraw the wallet pictures (wallets only show still pictures).
 - Base64 for a file: `base64 -w0 file.pem` (Mac: `base64 -i file.pem`).
 
 ## Local testing

@@ -69,6 +69,7 @@ function googleObject(v: CardView) {
       { id: 'ladder', header: 'All rewards', body: ladder(v) },
     ],
     linksModuleData: { uris: [{ id: 'card', uri: cardUrl(v.card), description: 'Open your card' }, { id: 'book', uri: `${siteOrigin()}/contact`, description: 'Book a shoot' }] },
+    heroImage: { sourceUri: { uri: `${siteOrigin()}/wallet/art/hero-${v.progress.size}-${v.progress.filled}.png` }, contentDescription: { defaultValue: { language: 'en', value: `${v.progress.filled} of ${v.progress.size} stamps` } } },
     notifyPreference: 'NOTIFY_ON_UPDATE',
   };
 }
@@ -103,7 +104,7 @@ export function applePassJson(v: CardView) {
     ...(v.settings.places.length ? { locations: v.settings.places.map((p) => ({ latitude: p.lat, longitude: p.lng, relevantText: v.settings.nearbyText })) } : {}),
     storeCard: {
       headerFields: [{ key: 'stamps', label: 'STAMPS', value: `${filled} of ${size}`, changeMessage: 'You now have %@ stamps.' }],
-      primaryFields: [{ key: 'dots', label: '', value: `${'●'.repeat(filled)}${'○'.repeat(size - filled)}` }],
+      primaryFields: [], // the cartoon strip picture shows the stamps
       secondaryFields: [{ key: 'next', label: 'NEXT REWARD', value: nextLine(v) }],
       auxiliaryFields: [{ key: 'ready', label: 'READY TO USE', value: readyLine(v) }],
       backFields: [
@@ -122,6 +123,8 @@ export async function applePass(card: Card) {
   const dir = path.join(process.cwd(), 'public', 'wallet');
   const names = ['icon.png', 'icon@2x.png', 'icon@3x.png', 'logo.png', 'logo@2x.png', 'logo@3x.png'];
   const files = Object.fromEntries(await Promise.all(names.map(async (n) => [n, await readFile(path.join(dir, n))] as const)));
+  const { size, filled } = v.progress;
+  for (const x of ['@2x', '@3x']) files[`strip${x}.png`] = await readFile(path.join(dir, 'art', `strip-${size}-${filled}${x}.png`));
   const pass = new PKPass({ ...files, 'pass.json': Buffer.from(JSON.stringify(applePassJson(v))) },
     { wwdr: b64('APPLE_WWDR_CERT'), signerCert: b64('APPLE_PASS_CERT'), signerKey: b64('APPLE_PASS_KEY'), signerKeyPassphrase: process.env.APPLE_PASS_KEY_PASSWORD || undefined });
   return pass.getAsBuffer();

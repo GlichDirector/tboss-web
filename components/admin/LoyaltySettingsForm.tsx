@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { saveLoyaltyAction } from '@/app/admin/loyalty-actions';
 import type { LoyaltySettings } from '@/lib/loyalty';
+import { cardProgress } from '@/lib/rules';
 import LoyaltyCard from '../LoyaltyCard';
 import ActionForm from './ActionForm';
 
@@ -15,7 +16,6 @@ export default function LoyaltySettingsForm({ initial: s }: { initial: LoyaltySe
   const [places, setPlaces] = useState(s.places.length ? s.places.map((p) => ({ name: p.name, at: `${p.lat}, ${p.lng}` })) : [{ name: 'Studio', at: '' }]);
   const [nearby, setNearby] = useState(s.nearbyText);
   const [months, setMonths] = useState(String(s.validMonths));
-  const first = rewards.slice(0, size).findIndex(Boolean);
   // React clears a form after it is sent, which would untick boxes and lose the stamp count on an error. Keep what was typed.
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -53,7 +53,7 @@ export default function LoyaltySettingsForm({ initial: s }: { initial: LoyaltySe
         </fieldset>
         <div className="field"><label htmlFor="nearbyText">Message when they’re nearby (iPhone)</label><input className="input" id="nearbyText" name="nearbyText" maxLength={100} value={nearby} onChange={(e) => setNearby(e.target.value)} /></div>
       </ActionForm>
-      <div className="a-lprev"><LoyaltyCard name={name || 'Tboss Rewards'} holder="Client name" filled={Math.min(2, size)} size={size} next={(() => { for (let i = 0; i < size; i++) { const r = rewards[(2 + i) % size]; if (r) return { reward: r, away: i + 1 }; } return first < 0 ? null : { reward: rewards[first], away: 1 }; })()} number="TB-24" /><span className="a-hint">Preview with 2 stamps</span></div>
+      <div className="a-lprev"><LoyaltyCard name={name || 'Tboss Rewards'} holder="Client name" filled={2} rewards={rewards.slice(0, size)} next={cardProgress(2, rewards.slice(0, size)).next} number="TB-24" /><span className="a-hint">Preview with 2 stamps</span></div>
     </div>
   );
 }
