@@ -11,7 +11,14 @@ import { fullAddress, studio } from './site';
 import { longDate } from './studio';
 
 const OXBLOOD = '#7A2E2A';
-const b64 = (k: string) => Buffer.from((process.env[k] || '').trim(), 'base64').toString('utf8');
+// Keys may be pasted into Hostinger as they are, or as base64. Pasted certificates can lose their line breaks, so those are put back.
+const b64 = (k: string) => {
+  const v = (process.env[k] || '').trim();
+  if (v.startsWith('{')) return v;
+  const pem = v.match(/-----BEGIN ([A-Z ]+)-----([\s\S]+?)-----END \1-----/);
+  if (pem) return `-----BEGIN ${pem[1]}-----\n${pem[2].replace(/\\n|\s/g, '').match(/.{1,64}/g)!.join('\n')}\n-----END ${pem[1]}-----\n`;
+  return Buffer.from(v, 'base64').toString('utf8');
+};
 const readyLine = (v: CardView) => (v.ready.length ? v.ready.map((r) => r.reward).join(', ') : 'None yet');
 const nextLine = (v: CardView) => (v.progress.next ? v.progress.next.reward : 'Ask the studio');
 const ladder = (v: CardView) => v.settings.rewards.map((r, i) => `${i + 1}. ${r || 'Stamp'}`).join('\n');
