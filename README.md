@@ -45,6 +45,16 @@ Built with Next.js, hosted on Hostinger (Node.js web app) and deployed from this
 - Publishing a story, posting to Work or saving a page notifies Bing and others at once (IndexNow, key at `/indexnow-key.txt`).
 - Google: the domain is verified in Search Console by DNS; submit `sitemap.xml` once.
 
+## Loyalty card
+
+- Admin → Loyalty card: turn it on, write the rewards, add places, send offers. It is **off** until the owner turns it on.
+- Clients join at `/rewards` (QR code in the admin); their card is `/card/<token>`. Staff scan a card with the phone camera to open that client.
+- A stamp is added when an order becomes fully paid, and taken back if that payment is removed (unless its reward was used).
+- Wallets are optional. With the `GOOGLE_WALLET_*` or `APPLE_*` variables set, the matching "Add to … Wallet" button appears.
+- Google Wallet starts in demo mode (test accounts only) until Google approves publishing access.
+- Apple: create a Pass Type ID and its certificate, and renew the certificate yearly or cards stop updating. iPhones call `/api/wallet/v1/...`, so `SITE_URL` must be https.
+- Base64 for a file: `base64 -w0 file.pem` (Mac: `base64 -i file.pem`).
+
 ## Local testing
 
 - `STORAGE_DRIVER=local` keeps photos on disk in `.storage/`; `DEV_LOGIN=1` allows `/api/auth/dev?email=...` sign-in, but only when `SITE_URL` is a localhost address.

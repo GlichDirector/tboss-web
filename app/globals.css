@@ -687,3 +687,51 @@ img.pic[data-failed] { font-size: 0; }
 .g-sec-tab span { font-size: 12px; opacity: 0.6; }
 .g-sec-tab[aria-pressed='true'] { background: #F3EEE6; color: #0E0D0C; border-color: #F3EEE6; font-weight: 600; }
 .g-sec-tab:focus-visible { outline: 2px solid #D6A77A; outline-offset: 2px; }
+
+/* ---------- Loyalty card ---------- */
+.lc { width: 100%; max-width: 400px; background: var(--oxblood); color: #FBF8F3; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 22px; }
+.lc-top, .lc-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.lc-top span { font-family: var(--serif); font-size: 22px; text-align: right; line-height: 1.1; }
+.lc-top img { width: auto; height: 44px; }
+.lc-dots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; justify-items: center; }
+.lc-dots span { width: 100%; max-width: 48px; aspect-ratio: 1; border-radius: 999px; border: 1.5px solid rgba(251, 248, 243, 0.5); display: flex; align-items: center; justify-content: center; font-weight: 600; color: rgba(251, 248, 243, 0.85); }
+.lc-dots span.on { background: var(--gold); border-color: var(--gold); color: #4A1815; }
+.lc-next { display: flex; flex-direction: column; gap: 2px; }
+.lc-next span, .lc-foot { font-size: 13px; color: var(--gold); }
+.lc-next strong { font-family: var(--serif); font-weight: 500; font-size: 26px; line-height: 1.15; }
+.lc-page { max-width: 464px; margin: 0 auto; padding: 32px 24px 56px; display: flex; flex-direction: column; gap: 28px; }
+.lc-page h1 { margin: 0; font-size: 34px; line-height: 1.1; }
+.lc-page h2 { margin: 0 0 10px; font-size: 17px; font-weight: 700; }
+.lc-page section p { margin: 0 0 14px; color: var(--muted); }
+.lc-add { display: grid; gap: 10px; }
+.lc-offer { display: flex; flex-direction: column; gap: 6px; padding: 18px; background: var(--sand); border-radius: 12px; }
+.lc-offer strong { font-size: 18px; line-height: 1.35; }
+.lc-offer span { font-size: 14px; color: var(--muted); }
+.lc-list { list-style: none; margin: 0; padding: 0; }
+.lc-list li { display: flex; flex-direction: column; padding: 12px 0; border-top: 1px solid var(--line); }
+.lc-list span { font-size: 14px; color: var(--muted); }
+.lc-scan { display: flex; gap: 18px; align-items: center; }
+.lc-scan img { border-radius: 8px; flex: none; }
+.lc-page .lc-scan p { margin: 0; font-size: 15px; }
+.lc-ladder { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.lc-ladder li { display: flex; align-items: center; gap: 12px; }
+.lc-ladder li span { flex: none; width: 28px; height: 28px; border-radius: 999px; border: 1px solid var(--line-strong); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; }
+.lc-ladder li.on span { background: var(--oxblood); border-color: var(--oxblood); color: #fff; }
+.lc-help { margin: 0; font-size: 14px; color: var(--muted); }
+.lc-help a { color: var(--oxblood); font-weight: 600; }
+.lc-join { display: flex; flex-wrap: wrap; gap: 56px; padding-top: 64px; padding-bottom: 100px; align-items: flex-start; }
+.lc-join-text { flex: 1 1 400px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+.lc-join-form { flex: 1 1 360px; min-width: 0; }
+.a-lready { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; background: #E2EDE5; border-radius: 10px; }
+.a-lstamp { display: flex; flex-direction: column; gap: 10px; }
+.a-check { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.a-check input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--oxblood); }
+.a-lset { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.a-lset > form { flex: 2 1 460px; min-width: 0; }
+.a-lprev { flex: 1 1 300px; max-width: 400px; display: flex; flex-direction: column; gap: 8px; }
+.a-lrewards { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.a-lrewards legend { margin-bottom: 8px; }
+.a-lrewards > div { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: center; font-weight: 600; }
+.a-lrewards > div.a-lplace { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); font-weight: 400; }
+.a-ljoin { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.a-ljoin > div { flex: 1 1 240px; }

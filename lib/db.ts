@@ -285,6 +285,42 @@ const schema = [
     KEY by_day (day),
     KEY by_path (path, day)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // ---- Loyalty card ----
+  `CREATE TABLE IF NOT EXISTS loyalty_cards (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    client_id INT NOT NULL UNIQUE,
+    token VARCHAR(40) NOT NULL UNIQUE,
+    auth VARCHAR(40) NOT NULL,
+    referred_by INT NULL,
+    in_google TINYINT(1) NOT NULL DEFAULT 0,
+    rev BIGINT NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // One row per stamp. The reward is copied in when the stamp is earned, so changing the
+  // reward list later never takes away something a client already has.
+  `CREATE TABLE IF NOT EXISTS loyalty_stamps (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    client_id INT NOT NULL,
+    kind ENUM('order','referral','manual') NOT NULL,
+    order_id INT NULL UNIQUE,
+    friend_id INT NULL UNIQUE,
+    note VARCHAR(200) NULL,
+    reward VARCHAR(120) NULL,
+    expires_on DATE NULL,
+    redeemed_at DATETIME NULL,
+    redeemed_by VARCHAR(200) NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY by_client (client_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  // iPhones that hold a card, so Apple can be told when it changes.
+  `CREATE TABLE IF NOT EXISTS loyalty_devices (
+    device_id VARCHAR(100) NOT NULL,
+    card_id INT NOT NULL,
+    push_token VARCHAR(200) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (device_id, card_id),
+    KEY by_card (card_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
 ];
 
 // Changes to tables that already exist on the live site. Each runs once; "already there" is ignored.

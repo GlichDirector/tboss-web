@@ -11,6 +11,7 @@ import {
   longDate, naira, orderState, saveBooking, saveInvoice, setEnquiryStatus, setOrderFields, setSetting, time12, toNaira, updateClient,
   type Item, type Package,
 } from '@/lib/studio';
+import { syncOrderStamp } from '@/lib/loyalty';
 import { emailBooking, emailInvoice, emailReceipt } from '@/lib/studioMail';
 
 const admin = (area: Area = 'clients') => assertArea(area);
@@ -90,6 +91,7 @@ export async function orderStatusAction(orderId: number, what: 'deliver' | 'unde
   await admin();
   await setOrderFields(orderId, what === 'deliver' ? { delivered: true } : what === 'undeliver' ? { delivered: false } : what === 'cancel' ? { cancelled: true } : { cancelled: false });
   await logEvent(orderId, { deliver: 'Marked delivered', undeliver: 'Delivery undone', cancel: 'Order cancelled', restore: 'Order restored' }[what]);
+  await syncOrderStamp(orderId);
   revalidatePath(`/admin/orders/${orderId}`);
 }
 
@@ -122,6 +124,7 @@ export async function saveInvoiceAction(orderId: number, _p: R, f: FormData): Pr
   } else {
     await logEvent(orderId, `Invoice saved (${inv.number} v${inv.version}, ${naira(inv.total)})`);
   }
+  await syncOrderStamp(orderId);
   revalidatePath(`/admin/orders/${orderId}`);
   if (send && !invoiceMailed) return { error: `Invoice saved, but the email didn’t go. ${lastMailError()} Meanwhile, open the invoice link and send it to the client on WhatsApp.` };
   return { ok: send ? `Invoice ${wasSent ? 'resent' : 'sent'} to ${st.client.email}.` : 'Invoice saved.' };
@@ -139,18 +142,20 @@ export async function addPaymentAction(orderId: number, _p: R, f: FormData): Pro
   if (!isDate(paidOn)) return { error: 'Choose the date the payment arrived.' };
   const method = s(f, 'method', 40) || 'Bank transfer';
   await addPayment(orderId, { amount, method, paid_on: paidOn, reference: s(f, 'reference', 120) || null, note: s(f, 'note', 255) || null });
+  const stamped = await syncOrderStamp(orderId);
   const balance = Math.max(0, (st.invoice ? Number(st.invoice.total) : 0) - st.paid - amount);
   let mailed = false;
   if (s(f, 'receipt') === '1') mailed = await emailReceipt(st.client, amount, method, paidOn, balance, st.invoice);
   await logEvent(orderId, `Payment recorded: ${naira(amount)} by ${method}${balance > 0 ? `, ${naira(balance)} left` : ', fully paid'}${mailed ? ' · receipt emailed' : ''}`);
   revalidatePath(`/admin/orders/${orderId}`);
-  return { ok: `${naira(amount)} recorded.${mailed ? ' Receipt emailed.' : ''}` };
+  return { ok: `${naira(amount)} recorded.${mailed ? ' Receipt emailed.' : ''}${stamped === 'added' ? ' Loyalty stamp added.' : ''}` };
 }
 
 export async function deletePaymentAction(orderId: number, paymentId: number) {
   await admin('payments');
   await deletePayment(orderId, paymentId);
   await logEvent(orderId, 'A payment record was removed');
+  await syncOrderStamp(orderId);
   revalidatePath(`/admin/orders/${orderId}`);
 }
 

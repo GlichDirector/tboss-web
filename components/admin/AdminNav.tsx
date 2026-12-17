@@ -11,7 +11,7 @@ const groups: { title: string; items: { href: string; label: string; area: Area;
     { href: '/admin/clients', label: 'Clients', area: 'clients' }, { href: '/admin/enquiries', label: 'Enquiries', area: 'clients', badge: 'enq' },
     { href: '/admin/legacy', label: 'Legacy nominations', area: 'clients', badge: 'leg' },
     { href: '/admin/orders', label: 'Orders & bookings', area: 'clients' }, { href: '/admin/galleries', label: 'Client galleries', area: 'galleries' },
-    { href: '/admin/payments', label: 'Payments & invoices', area: 'payments' },
+    { href: '/admin/payments', label: 'Payments & invoices', area: 'payments' }, { href: '/admin/loyalty', label: 'Loyalty card', area: 'clients' },
   ] },
   { title: 'Website', items: [
     { href: '/admin/website', label: 'Pages & design', area: 'website' }, { href: '/admin/journal', label: 'Journal', area: 'website' },
@@ -24,7 +24,7 @@ const groups: { title: string; items: { href: string; label: string; area: Area;
 const ICON: Record<string, string> = {
   '/admin': 'dashboard', '/admin/calendar': 'calendar', '/admin/clients': 'clients', '/admin/enquiries': 'enquiries', '/admin/legacy': 'legacy',
   '/admin/orders': 'orders', '/admin/galleries': 'galleries', '/admin/payments': 'payments', '/admin/website': 'website', '/admin/journal': 'journal',
-  '/admin/work': 'work', '/admin/analytics': 'analytics', '/admin/emails': 'emails', '/admin/settings': 'settings', '/admin/team': 'team',
+  '/admin/work': 'work', '/admin/analytics': 'analytics', '/admin/emails': 'emails', '/admin/settings': 'settings', '/admin/team': 'team', '/admin/loyalty': 'loyalty',
 };
 
 export default function AdminNav({ newEnquiries, newNominations = 0, areas }: { newEnquiries: number; newNominations?: number; areas: Area[] }) {

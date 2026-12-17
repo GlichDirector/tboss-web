@@ -1,7 +1,7 @@
 // Run with: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { autoSendDue, extraTotal, invoiceTotal, isExpiredOn, mayOpenGallery, splitPicks, toNaira, zipParts } from '../lib/rules.ts';
+import { autoSendDue, cardProgress, extraTotal, invoiceTotal, isExpiredOn, mayOpenGallery, parseLatLng, rewardForStamp, splitPicks, toNaira, zipParts } from '../lib/rules.ts';
 
 test('money: amounts typed with symbols and commas', () => {
   assert.equal(toNaira('₦150,000'), 150000);
@@ -59,4 +59,21 @@ test('zip parts never pass the size limit and keep every photo in order', () => 
   const parts = zipParts(photos, 10);
   assert.deepEqual(parts.map((p) => p.map((x) => x.id)), [[0, 1], [2], [3, 4], [5]]);
   assert.deepEqual(zipParts([], 10), []);
+});
+
+test('loyalty: progress, next reward and new rounds', () => {
+  const r = ['A', '', 'C'];
+  assert.deepEqual(cardProgress(0, r), { size: 3, filled: 0, round: 1, next: { reward: 'A', away: 1 } });
+  assert.deepEqual(cardProgress(1, r), { size: 3, filled: 1, round: 1, next: { reward: 'C', away: 2 } }); // skips a stamp with no reward
+  assert.deepEqual(cardProgress(3, r), { size: 3, filled: 3, round: 1, next: { reward: 'A', away: 1 } }); // full card stays full
+  assert.deepEqual(cardProgress(4, r), { size: 3, filled: 1, round: 2, next: { reward: 'C', away: 2 } });
+  assert.equal(cardProgress(2, ['', '']).next, null);
+  assert.deepEqual([1, 2, 3, 4].map((n) => rewardForStamp(n, r)), ['A', null, 'C', 'A']);
+});
+
+test('loyalty: map coordinates', () => {
+  assert.deepEqual(parseLatLng('7.3964, 3.9470'), { lat: 7.3964, lng: 3.947 });
+  assert.deepEqual(parseLatLng('(-33.8, 151.2)'), { lat: -33.8, lng: 151.2 });
+  assert.equal(parseLatLng('99, 3'), null);
+  assert.equal(parseLatLng('Iwo Road'), null);
 });

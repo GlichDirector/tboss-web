@@ -5,7 +5,7 @@ import { resetTemplateAction, saveTemplateAction, sendTestAction } from '@/app/a
 import { brandedEmail } from '@/lib/emailHtml';
 import { fill, fillPlain, TEMPLATE_INFO, type Tpl, type TplKey } from '@/lib/emailTemplates';
 
-const SAMPLE: Record<string, string> = { first_name: 'Adaeze', session: 'family session', session_type: 'family', invoice_number: 'TB-1047', amount: '₦75,000', date: 'Saturday, 14 November 2026', time: '10:00 AM', studio_phone: '0902 442 1555' };
+const SAMPLE: Record<string, string> = { first_name: 'Adaeze', session: 'family session', session_type: 'family', invoice_number: 'TB-1047', amount: '₦75,000', date: 'Saturday, 14 November 2026', time: '10:00 AM', studio_phone: '0902 442 1555', card_name: 'Tboss Rewards' };
 const SAMPLE_ROWS: Record<TplKey, [string, string][]> = {
   enquiry: [['Session', 'Family'], ['Date', '14 November']],
   invoice: [['Invoice', 'TB-1047 · version 1'], ['Total', '₦150,000'], ['Deposit due now', '₦75,000']],
@@ -15,6 +15,7 @@ const SAMPLE_ROWS: Record<TplKey, [string, string][]> = {
   reminder: [['When', 'Tomorrow · 10:00 AM'], ['Where', 'Tboss studio, Iwo Road, Ibadan']],
   choose: [['Included in your package', '15 edited photos'], ['Please choose by', '28 November 2026']],
   ready: [['Available until', '31 January 2027']],
+  loyalty: [],
 };
 
 export default function EmailBuilder({ templates }: { templates: Record<TplKey, Tpl> }) {

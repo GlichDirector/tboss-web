@@ -2,7 +2,7 @@ import { esc } from './emailHtml';
 
 // Wording of every automatic email. Edited in Website → Emails; details tables and links are added automatically.
 export type Tpl = { subject: string; heading: string; intro: string; button: string; note: string };
-export type TplKey = 'enquiry' | 'invoice' | 'invoiceUpdate' | 'receipt' | 'booking' | 'reminder' | 'choose' | 'ready';
+export type TplKey = 'enquiry' | 'invoice' | 'invoiceUpdate' | 'receipt' | 'booking' | 'reminder' | 'choose' | 'ready' | 'loyalty';
 
 export const TEMPLATE_INFO: Record<TplKey, { name: string; when: string; vars: string[] }> = {
   enquiry: { name: 'Enquiry received', when: 'Someone sends the Contact form', vars: ['first_name', 'session_type'] },
@@ -13,6 +13,7 @@ export const TEMPLATE_INFO: Record<TplKey, { name: string; when: string; vars: s
   reminder: { name: 'Day-before reminder', when: 'The day before a session', vars: ['first_name', 'time'] },
   choose: { name: 'Choose your photos', when: 'You open a gallery for choosing', vars: ['first_name', 'session'] },
   ready: { name: 'Your gallery is ready', when: 'You deliver the edited photos', vars: ['first_name', 'session'] },
+  loyalty: { name: 'Loyalty card', when: 'You email a client their card, or they ask for it again', vars: ['first_name', 'card_name'] },
 };
 
 export const DEFAULT_TEMPLATES: Record<TplKey, Tpl> = {
@@ -24,6 +25,7 @@ export const DEFAULT_TEMPLATES: Record<TplKey, Tpl> = {
   reminder: { subject: 'See you tomorrow, {first_name}!', heading: 'See you tomorrow', intro: 'Hi {first_name}, a quick reminder about your session. Please arrive 10 minutes early.', button: 'Get directions', note: '' },
   choose: { subject: 'Your photos are ready to choose from', heading: 'Pick your favourites', intro: 'Hi {first_name}, your unedited photos are ready. Choose the ones you’d like us to edit and we’ll get started.', button: 'Choose your photos', note: 'Tap the heart on the photos you love, then press “Send selection”. Sign in with Google to save your picks.' },
   ready: { subject: 'Your photos are here', heading: 'Your gallery is ready', intro: 'Hi {first_name}, your edited photos are ready to view, favourite and download.', button: 'View your gallery', note: 'No sign-in needed to view. Sign in with Google to save favourites or download.' },
+  loyalty: { subject: 'Your {card_name} card', heading: 'Your {card_name} card', intro: 'Hi {first_name}, here’s your card. It fills up each time you shoot with us, and shows the reward you’re working towards.', button: 'Open your card', note: 'Keep this link to yourself: anyone who has it can see your card.' },
 };
 
 // Fills {placeholders}. Values are escaped; the studio's own wording is escaped too, since it is plain text.

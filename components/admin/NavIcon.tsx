@@ -15,6 +15,7 @@ const PATHS: Record<string, React.ReactNode> = {
   emails: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></>,
   settings: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></>,
   team: <><circle cx="12" cy="8" r="3.5" /><path d="M5 20c1-3.6 3.8-5.5 7-5.5s6 1.9 7 5.5" /></>,
+  loyalty: <><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="8" cy="12" r="1.6" /><circle cx="12.5" cy="12" r="1.6" /><path d="M16.5 12h.5" /></>,
   alert: <><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5v.5" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
 };

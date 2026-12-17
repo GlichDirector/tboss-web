@@ -8,7 +8,7 @@ import { setSetting } from '@/lib/studio';
 import { assertArea } from '@/lib/team';
 import { siteOrigin } from '@/lib/auth';
 
-const SAMPLE: Record<string, string> = { first_name: 'Adaeze', session: 'family session', session_type: 'family', invoice_number: 'TB-1047', amount: '₦75,000', date: 'Saturday, 14 November 2026', time: '10:00 AM' };
+const SAMPLE: Record<string, string> = { first_name: 'Adaeze', session: 'family session', session_type: 'family', invoice_number: 'TB-1047', amount: '₦75,000', date: 'Saturday, 14 November 2026', time: '10:00 AM', card_name: 'Tboss Rewards' };
 
 export async function saveTemplateAction(key: TplKey, t: Tpl) {
   await assertArea('website');

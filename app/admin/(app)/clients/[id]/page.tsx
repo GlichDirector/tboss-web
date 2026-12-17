@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import ActionForm from '@/components/admin/ActionForm';
 import NewOrder from '@/components/admin/NewOrder';
 import StepBar from '@/components/admin/StepBar';
+import LoyaltyPanel from '@/components/admin/LoyaltyPanel';
 import { newOrderAction, updateClientAction } from '@/app/admin/studio-actions';
 import { galleriesForEmail } from '@/lib/galleries';
 import { getClient, getPackages, longDate, naira, ordersForClient } from '@/lib/studio';
@@ -37,6 +38,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       </div>
       <div className="a-cols">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 }}>
+          <LoyaltyPanel client={c} />
           <h2 className="a-h2">Orders</h2>
           {orders.length === 0 && <div className="a-card a-sub">No orders yet. Click “+ New order” to send an invoice or book a session.</div>}
           {orders.map((o) => (

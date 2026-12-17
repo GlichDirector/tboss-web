@@ -61,3 +61,26 @@ export function zipParts<T extends { bytes: number }>(photos: T[], max = ZIP_PAR
   if (cur.length) parts.push(cur);
   return parts;
 }
+
+// Loyalty card: where a client stands. Rewards repeat in rounds once the card is full.
+// A full card stays full until the next stamp starts a new round.
+export function cardProgress(stamps: number, rewards: string[]) {
+  const size = Math.max(1, rewards.length);
+  const filled = stamps <= 0 ? 0 : ((stamps - 1) % size) + 1;
+  let next: { reward: string; away: number } | null = null;
+  for (let i = 0; i < size && !next; i++) {
+    const reward = rewards[(Math.max(0, stamps) + i) % size];
+    if (reward) next = { reward, away: i + 1 };
+  }
+  return { size, filled, round: stamps <= 0 ? 1 : Math.floor((stamps - 1) / size) + 1, next };
+}
+// The reward that the nth stamp earns (n starts at 1).
+export const rewardForStamp = (n: number, rewards: string[]) => (rewards.length && n > 0 ? rewards[(n - 1) % rewards.length] || null : null);
+
+// "7.3964, 3.9470" as copied from Google Maps → numbers, or null when it isn't a place on Earth.
+export function parseLatLng(v: string): { lat: number; lng: number } | null {
+  const m = v.trim().match(/^\(?\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*\)?$/);
+  if (!m) return null;
+  const lat = Number(m[1]); const lng = Number(m[2]);
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+}
