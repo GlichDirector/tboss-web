@@ -28,5 +28,7 @@ export async function joinRewards(_p: JoinState, f: FormData): Promise<JoinState
   const friend = /^[\w-]{12}$/.test(ref) ? (await q<{ client_id: number }>('SELECT client_id FROM loyalty_cards WHERE LEFT(token, 12) = BINARY ?', [ref]))[0] : null;
   const id = await createClient({ name, email, phone: phone || null, source: 'website', notes: 'Joined the loyalty card' });
   const card = await createCard(id, friend?.client_id ?? null);
+  // Email the link too, so they still have their card after closing this page.
+  await emailCard({ id, name, email } as Parameters<typeof emailCard>[0], card).catch((e) => console.error('Loyalty card email failed', e));
   redirect(`/card/${card.token}`);
 }

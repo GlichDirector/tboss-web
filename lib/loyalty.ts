@@ -111,8 +111,14 @@ export async function syncOrderStamp(orderId: number): Promise<'added' | 'remove
       await logEvent(orderId, 'Loyalty stamp taken back');
       return 'removed';
     }
+    const hadCard = await cardForClient(st.client.id);
     if (!(await addStamp(st.client.id, 'order', { orderId, note: st.order.title }))) return null;
     await logEvent(orderId, 'Loyalty stamp added');
+    // First paid shoot: give them a card and email it, so they can see the stamp they just earned.
+    if (!hadCard && st.client.email) {
+      const sent = await emailCard(st.client, await createCard(st.client.id));
+      await logEvent(orderId, sent ? 'Loyalty card emailed to the client' : 'Loyalty card created, but the email didn’t go');
+    }
     const friend = await cardForClient(st.client.id);
     if (s.referrals && friend?.referred_by) await addStamp(friend.referred_by, 'referral', { friendId: st.client.id, note: 'A friend you sent booked with us' });
     return 'added';

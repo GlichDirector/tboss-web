@@ -13,8 +13,11 @@ const page = (id: number) => { revalidatePath(`/admin/clients/${id}`); revalidat
 
 export async function giveCardAction(clientId: number) {
   await assertArea('clients');
-  if (!(await getClient(clientId))) throw new Error('Client not found.');
-  await createCard(clientId);
+  const c = await getClient(clientId);
+  if (!c) throw new Error('Client not found.');
+  const card = await createCard(clientId);
+  // Clients with an email get their card straight away; the "Email card" button resends it.
+  if (c.email && !(await emailCard(c, card))) console.error('Loyalty card email failed:', lastMailError());
   page(clientId);
 }
 export async function addStampAction(clientId: number, _p: R, f: FormData): Promise<R> {
